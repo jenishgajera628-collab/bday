@@ -1,20 +1,8 @@
-import {
-  ArrowLeft,
-  ArrowRight,
-  Expand,
-  Heart,
-  RotateCcw,
-  Sparkles,
-  X,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, Expand, Heart, RotateCcw, Sparkles, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import {
-  centerHeartPortrait,
-  heartCollagePhotos,
-  type HeartPhoto,
-} from "@/lib/birthday-content";
+import { centerHeartPortrait, heartCollagePhotos, type HeartPhoto } from "@/lib/birthday-content";
 
 type HeartSlot = {
   x: number;
@@ -99,7 +87,7 @@ const STAGGER_MS = 54;
 const TILE_DURATION_MS = 680;
 const COMPLETE_AT_MS = heartCollagePhotos.length * STAGGER_MS + TILE_DURATION_MS;
 
-export function HeartCollage() {
+export function HeartCollage({ onWatchStory }: { onWatchStory?: () => void }) {
   const sectionRef = useRef<HTMLElement | null>(null);
   const [phase, setPhase] = useState<RevealPhase>("dark");
   const [galleryIndex, setGalleryIndex] = useState<number | null>(null);
@@ -110,10 +98,7 @@ export function HeartCollage() {
   const completeTimerRef = useRef<number | undefined>(undefined);
 
   // Fullscreen gallery holds the special center portrait first, then all unique regular heart photos
-  const galleryPhotos = useMemo(
-    () => [centerHeartPortrait, ...heartCollagePhotos],
-    [],
-  );
+  const galleryPhotos = useMemo(() => [centerHeartPortrait, ...heartCollagePhotos], []);
 
   const startReveal = () => {
     window.clearTimeout(completeTimerRef.current);
@@ -182,9 +167,7 @@ export function HeartCollage() {
         );
       } else if (event.key === "ArrowLeft") {
         setGalleryIndex((current) =>
-          current === null
-            ? null
-            : (current - 1 + galleryPhotos.length) % galleryPhotos.length,
+          current === null ? null : (current - 1 + galleryPhotos.length) % galleryPhotos.length,
         );
       }
     };
@@ -221,9 +204,7 @@ export function HeartCollage() {
 
   const stepGallery = (direction: number) => {
     setGalleryIndex((current) =>
-      current === null
-        ? null
-        : (current + direction + galleryPhotos.length) % galleryPhotos.length,
+      current === null ? null : (current + direction + galleryPhotos.length) % galleryPhotos.length,
     );
   };
 
@@ -254,7 +235,8 @@ export function HeartCollage() {
           A Heart Made of <em>You</em>
         </h2>
         <p className="heart-collage__intro">
-          At the center of every memory sits my favourite one. Click anywhere to step inside in fullscreen.
+          At the center of every memory sits my favourite one. Click anywhere to step inside in
+          fullscreen.
         </p>
       </div>
 
@@ -401,6 +383,11 @@ export function HeartCollage() {
         <Button variant="outline" className="heart-action-secondary" onClick={replayReveal}>
           <RotateCcw size={14} /> Replay Reveal
         </Button>
+        {onWatchStory ? (
+          <Button variant="outline" className="heart-action-secondary" onClick={onWatchStory}>
+            <Sparkles size={14} /> Watch 3D Love Story
+          </Button>
+        ) : null}
       </div>
 
       {activePhoto ? (
@@ -425,8 +412,7 @@ export function HeartCollage() {
         >
           <div className="heart-gallery__topbar" onClick={(event) => event.stopPropagation()}>
             <span className="heart-gallery__brand">
-              <Sparkles size={14} />{" "}
-              {isCenterActive ? "Main Heart Portrait" : "Yuku's Gallery"}
+              <Sparkles size={14} /> {isCenterActive ? "Main Heart Portrait" : "Yuku's Gallery"}
             </span>
             <span className="heart-gallery__counter">
               {String((galleryIndex ?? 0) + 1).padStart(2, "0")} <span>/</span>{" "}

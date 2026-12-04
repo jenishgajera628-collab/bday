@@ -57,6 +57,80 @@ export const heroMemory: PhotoMemory = {
   image: "/assets/aistudio/image_242ec018.png",
 };
 
+// Explicitly preserved FIRST photograph from the original start screen, reused in Mind Surprise & Birthday Reveal
+export const photo1 = heroMemory.image ?? "/assets/aistudio/image_242ec018.png";
+
+export const userPortrait = {
+  src: "/assets/aistudio/WhatsApp_Image_2026-12-04_at_6.59.41_PM_3838bc3c.jpeg",
+  title: "Always Yours",
+  caption: "Ready with a heart full of surprises",
+} as const;
+
+export const welcomePageCopy = {
+  title: "A Little Surprise For You, Yuku ❤️",
+  subtitle: "Are you ready for something special?",
+  ctaLabel: "LET'S BEGIN ❤️",
+} as const;
+
+export const mindSurpriseCopy = {
+  lead: "Okay Yuku... listen! 🤭",
+  question: "Do you know what's inside my mind today? ❤️",
+  yesPrompt: "Oh really? Then tell me... what do you think is in my mind?",
+  yesCorrectTitle: "WOOOOW! You guessed it! ❤️",
+  yesCorrectLine1: "Yes! You are absolutely right!",
+  yesCorrectLine2: "How can I think about anything else when today is my Cutu's birthday?",
+  yesOtherLine1: "Haha! Not quite! Let me tell you something...",
+  yesOtherLine2: "Chalo, hu tane kahu! ❤️",
+  noLine1: "Haha! No worries, Yuku!",
+  noLine2: "Let me show you what's in my mind today! ❤️",
+} as const;
+
+export const birthdayRevealCopy = {
+  heading: "TODAY IS MY CUTU'S BIRTHDAY! ❤️",
+  lines: [
+    "Do you know why today is so special?",
+    "Because someone as beautiful as you came into this world.",
+    "And today, I just want to make you feel extra special, Yuku. ❤️",
+  ],
+} as const;
+
+export function isYukuHeartAnswer(rawInput: string): boolean {
+  const normalized = rawInput
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z]/g, "");
+  return normalized === "yuku" || normalized === "yukti";
+}
+
+export function isCutuBirthdayAnswer(rawInput: string): boolean {
+  const cleaned = rawInput
+    .trim()
+    .toLowerCase()
+    .replace(/['’`]/g, "")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!cleaned) return false;
+  const acceptedExact = new Set([
+    "today is my cutus birthday",
+    "today is my cutu birthday",
+    "today is cutus birthday",
+    "today is cutu birthday",
+    "today is my cutus bday",
+    "my cutus birthday",
+    "my cutu birthday",
+    "cutus birthday",
+    "its my cutus birthday",
+    "it is my cutus birthday",
+    "today is yukus birthday",
+    "today is yuku birthday",
+    "today is my yukus birthday",
+  ]);
+  if (acceptedExact.has(cleaned)) return true;
+  return cleaned.includes("cutu") && (cleaned.includes("birthday") || cleaned.includes("bday"));
+}
+
 export type HeartPhoto = {
   id: number;
   src: string;
@@ -439,3 +513,137 @@ Today is all about you. I wish I could put into words how special you are to me.
 You make ordinary days feel extraordinary.
 
 Happy Birthday, my favourite person. ❤️`;
+
+export type FloatingHeartCompliment = {
+  id: number;
+  title: string;
+  compliment: string;
+};
+
+export const tenThingsToAdore: FloatingHeartCompliment[] = [
+  {
+    id: 1,
+    title: "Your Beautiful Smile",
+    compliment: "The way your smile lights up the whole room before you even say a word.",
+  },
+  {
+    id: 2,
+    title: "Your Expressive Eyes",
+    compliment: "Every glance from you holds a warmth I could get lost in every single day.",
+  },
+  {
+    id: 3,
+    title: "Your Cute Pagalpanti",
+    compliment: "All your playful, unfiltered moments that turn quiet days into favorite memories.",
+  },
+  {
+    id: 4,
+    title: "Your Adorable Anger",
+    compliment:
+      "Even when you pretend to be mad, it only makes me want to make you smile twice as fast.",
+  },
+  {
+    id: 5,
+    title: "Your Contagious Laugh",
+    compliment: "One real laugh from you is my absolute favorite sound in the entire world.",
+  },
+  {
+    id: 6,
+    title: "Your Kind Heart",
+    compliment: "How deeply and genuinely you care for the people lucky enough to be close to you.",
+  },
+  {
+    id: 7,
+    title: "Your Graceful Style",
+    compliment:
+      "Whether dressed up or completely casual, you carry a quiet magic everywhere you go.",
+  },
+  {
+    id: 8,
+    title: "Your Little Habits",
+    compliment: "All the tiny expressions and mannerisms that are unmistakably, wonderfully Yuku.",
+  },
+  {
+    id: 9,
+    title: "The Peace You Bring",
+    compliment: "Just talking to you makes an exhausting day feel softer, calmer, and brighter.",
+  },
+  {
+    id: 10,
+    title: "Simply Being You",
+    compliment: "You never have to try to be special — just being yourself is already everything.",
+  },
+];
+
+export type RoseCompliment = {
+  id: number;
+  petalTone: string;
+  heading: string;
+  message: string;
+};
+
+export const roseGardenCompliments: RoseCompliment[] = [
+  {
+    id: 1,
+    petalTone: "Velvet Crimson",
+    heading: "My Favorite Person",
+    message:
+      "If I could pick one person to share every sunrise and quiet evening with, it will always be you, Yuku.",
+  },
+  {
+    id: 2,
+    petalTone: "Blush Rose",
+    heading: "Softest Magic",
+    message: "You bring effortless warmth and sweetness into every ordinary moment we share.",
+  },
+  {
+    id: 3,
+    petalTone: "Champagne Coral",
+    heading: "Golden Smile",
+    message: "One smile from you is enough to turn my whole day around in a heartbeat.",
+  },
+  {
+    id: 4,
+    petalTone: "Deep Burgundy",
+    heading: "Always Worth It",
+    message:
+      "No matter how busy life gets, making time for your happiness will always come naturally.",
+  },
+  {
+    id: 5,
+    petalTone: "Petal Pink",
+    heading: "Endless Charm",
+    message: "Every candid picture of yours looks like a frame straight out of a beautiful movie.",
+  },
+  {
+    id: 6,
+    petalTone: "Warm Scarlet",
+    heading: "My Safe Space",
+    message: "With you, even silence feels comforting, warm, and full of unspoken affection.",
+  },
+  {
+    id: 7,
+    petalTone: "Dusty Mauve",
+    heading: "Precious Soul",
+    message: "Your kindness and gentle spirit make everyone around you feel deeply cared for.",
+  },
+  {
+    id: 8,
+    petalTone: "Sunset Peach",
+    heading: "Brightest Energy",
+    message: "You make laughter come so easily — everything feels lighter whenever you're around.",
+  },
+  {
+    id: 9,
+    petalTone: "Ruby Blossom",
+    heading: "Forever Admired",
+    message:
+      "There isn't a single version of you I don't adore — sleepy, dressed up, teasing, or smiling.",
+  },
+  {
+    id: 10,
+    petalTone: "Rosy Dawn",
+    heading: "Heart's Home",
+    message: "Wherever life takes us, a special corner of my heart belongs only to you, Yuku. ❤️",
+  },
+];

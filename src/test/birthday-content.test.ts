@@ -1,18 +1,57 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  birthdayRevealCopy,
   centerHeartPortrait,
   galleryMemories,
   getBirthdayUnlockTimestamp,
   getCountdownParts,
   heartCollagePhotos,
+  heroMemory,
+  isCutuBirthdayAnswer,
+  isYukuHeartAnswer,
+  mindSurpriseCopy,
+  photo1,
+  roseGardenCompliments,
   storyTimeline,
+  tenThingsToAdore,
   thingsToAdore,
+  userPortrait,
+  welcomePageCopy,
 } from "@/lib/birthday-content";
 
 describe("birthday keepsake content", () => {
   it("includes at least eight editable gallery memories", () => {
     expect(galleryMemories.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it("preserves the original first photo as photo1 and exports exact story copy", () => {
+    expect(heroMemory.image).toBe("/assets/aistudio/image_242ec018.png");
+    expect(photo1).toBe("/assets/aistudio/image_242ec018.png");
+    expect(userPortrait.src).toBe(
+      "/assets/aistudio/WhatsApp_Image_2026-12-04_at_6.59.41_PM_3838bc3c.jpeg",
+    );
+    expect(welcomePageCopy.title).toBe("A Little Surprise For You, Yuku ❤️");
+    expect(welcomePageCopy.subtitle).toBe("Are you ready for something special?");
+    expect(welcomePageCopy.ctaLabel).toBe("LET'S BEGIN ❤️");
+    expect(mindSurpriseCopy.lead).toBe("Okay Yuku... listen! 🤭");
+    expect(mindSurpriseCopy.question).toBe("Do you know what's inside my mind today? ❤️");
+    expect(mindSurpriseCopy.yesOtherLine2).toBe("Chalo, hu tane kahu! ❤️");
+    expect(birthdayRevealCopy.heading).toBe("TODAY IS MY CUTU'S BIRTHDAY! ❤️");
+    expect(birthdayRevealCopy.lines).toHaveLength(3);
+  });
+
+  it("validates Yuku/Yukti answers flexibly regardless of case, spaces, or punctuation", () => {
+    expect(isYukuHeartAnswer("Yuku")).toBe(true);
+    expect(isYukuHeartAnswer("YUKU!")).toBe(true);
+    expect(isYukuHeartAnswer("  yukti ❤️ ")).toBe(true);
+    expect(isYukuHeartAnswer("Y U K T I .")).toBe(true);
+    expect(isYukuHeartAnswer("chocolate")).toBe(false);
+
+    expect(isCutuBirthdayAnswer("Today is my Cutu's birthday!")).toBe(true);
+    expect(isCutuBirthdayAnswer("today is my cutus birthday")).toBe(true);
+    expect(isCutuBirthdayAnswer("  It's my Cutu's birthday!!  ")).toBe(true);
+    expect(isCutuBirthdayAnswer("monday")).toBe(false);
   });
 
   it("uses 30 distinct Yuku heart collage photos including the new uploads and keeps center portrait separate", () => {
@@ -40,6 +79,11 @@ describe("birthday keepsake content", () => {
 
   it("includes the eight requested things to adore", () => {
     expect(thingsToAdore).toHaveLength(8);
+  });
+
+  it("includes 10 floating heart compliments and 10 rose garden compliments for Part 3", () => {
+    expect(tenThingsToAdore).toHaveLength(10);
+    expect(roseGardenCompliments.length).toBeGreaterThanOrEqual(10);
   });
 
   it("stays locked until 12:00 AM on January 6, 2027 and unlocks at midnight", () => {
