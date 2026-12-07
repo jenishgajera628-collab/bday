@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Heart, RotateCcw, Send, Sparkles, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Heart, RotateCcw, Send, Sparkles, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -11,24 +11,51 @@ import {
   centerHeartPortrait,
   heartCollagePhotos,
   isYukuHeartAnswer,
+  meetingSceneCopy,
   mindSurpriseCopy,
   photo1,
+  societyJourneyCopy,
+  yukuDressOptions,
   type HeartPhoto,
+  type YukuDressOptionId,
 } from "@/lib/birthday-content";
 import { CartoonVoiceController } from "@/lib/cartoon-voice";
 import { StoryAudioEngine, type AudioMood } from "@/lib/story-audio";
 
 import {
   createBicycleBoyRig,
+  TANDEM_BIKE_BOY_SEAT_X,
+  TANDEM_BIKE_STAND_BESIDE_X,
+  TANDEM_BIKE_STAND_BESIDE_Z,
+  TANDEM_BIKE_YUKU_SEAT_X,
   type BoyExpression,
   type BoyGestureHint,
   type BoyPoseMode,
 } from "./story-3d/bicycle-boy";
 import { createBirthdayCelebrationStage } from "./story-3d/birthday-celebration-stage";
-import { createGardenWorld, groundHeightAt, pathCenterZ } from "./story-3d/garden-world";
+import {
+  DRESSING_DAIS_Y,
+  createLuxuryDressingRoom,
+  renderDressPreviewSnapshots,
+} from "./story-3d/dressing-room";
+import {
+  createGardenWorld,
+  groundHeightAt,
+  MEETING_CLEARING_X,
+  pathCenterZ,
+} from "./story-3d/garden-world";
+import {
+  createLuxurySociety,
+  DREAM_HOME_PARK_X,
+  DREAM_HOME_X,
+  FOUNTAIN_PLAZA_X,
+  SOCIETY_GATE_X,
+  societyRoadZ,
+} from "./story-3d/luxury-society";
 import { createMindPortal } from "./story-3d/mind-portal";
 import { createPhotoHeartSculpture } from "./story-3d/photo-heart-sculpture";
 import { createParticleGlowTexture } from "./story-3d/textures";
+import { createYukuGirlRig, type YukuExpression, type YukuPoseMode } from "./story-3d/yuku-girl";
 
 export type StoryStage =
   | "welcome"
@@ -46,6 +73,12 @@ export type StoryStage =
   | "scene4_mind_portal"
   | "scene5_celebration"
   | "scene6_departure"
+  | "scene7_meeting"
+  | "scene8_ask_yuku"
+  | "scene9_together_ride"
+  | "scene10_society_ride"
+  | "scene11_arrive_home"
+  | "scene12_outfit_selection"
   | "story_end";
 
 // Module-scope pre-allocated math scratch objects for zero-GC animation loop
@@ -53,6 +86,7 @@ const _camTargetPos = new THREE.Vector3();
 const _camTargetLook = new THREE.Vector3();
 const _lookCurrent = new THREE.Vector3(0, 1.2, 0);
 const _boyPos = new THREE.Vector3();
+const _yukuPos = new THREE.Vector3();
 const _bikePos = new THREE.Vector3();
 const _boyFocus = new THREE.Vector3();
 const _heroFlyTarget = new THREE.Vector3();
@@ -60,25 +94,39 @@ const _heartWorldPos = new THREE.Vector3();
 const _rayMouse = new THREE.Vector2();
 
 const _fogGardenColor = new THREE.Color(0x6e4f63);
+const _fogGoldenColor = new THREE.Color(0x8c5c56);
 const _bgGardenColor = new THREE.Color(0x3a2a3f);
+const _bgGoldenColor = new THREE.Color(0x56323f);
 const _fogMindColor = new THREE.Color(0x281136);
 const _bgMindColor = new THREE.Color(0x1b0927);
 const _fogHeartColor = new THREE.Color(0x160814);
 const _bgHeartColor = new THREE.Color(0x160814);
 const _fogCelebrationColor = new THREE.Color(0x230b1a);
 const _bgCelebrationColor = new THREE.Color(0x180713);
+const _fogDressingColor = new THREE.Color(0x291022);
+const _bgDressingColor = new THREE.Color(0x1e0b18);
 
 const _hemiSkyGarden = new THREE.Color(0xffdae3);
+const _hemiSkyGolden = new THREE.Color(0xffd7b8);
 const _hemiSkyWelcome = new THREE.Color(0xebd2ff);
 const _hemiSkyMind = new THREE.Color(0xd5b0ff);
+const _hemiSkyDressing = new THREE.Color(0xffe7ef);
 const _rimGardenColor = new THREE.Color(0xff9cc0);
+const _rimGoldenColor = new THREE.Color(0xffb47a);
 const _rimWelcomeColor = new THREE.Color(0xf6b9e8);
 const _rimMindColor = new THREE.Color(0xf272ba);
+const _rimDressingColor = new THREE.Color(0xffb2ce);
+const _sunKeyGardenColor = new THREE.Color(0xffe1b8);
+const _sunKeyGoldenColor = new THREE.Color(0xffcb88);
 
 const PARKED_BIKE_X = -3.2;
 const BOY_ENTER_X = -15.6;
 const FLOWERS_SPOT_X = -9.8;
-const RIDE_END_X = 14.5;
+const MEETING_BIKE_STOP_X = 33.7;
+const MEETING_BIKE_PARKED_X = 34.05;
+const TOGETHER_RIDE_HANDOFF_X = 51.0;
+const SOCIETY_RIDE_END_X = 109.8;
+const MAX_ASK_NO_CLICKS = 6;
 
 function createWelcomeHeartGeometry(): THREE.ExtrudeGeometry {
   const shape = new THREE.Shape();
@@ -123,8 +171,15 @@ function stageToAudioMood(stage: StoryStage): AudioMood {
     case "scene5_celebration":
       return "celebration";
     case "scene6_departure":
-    case "story_end":
+    case "scene7_meeting":
+    case "scene8_ask_yuku":
+    case "scene9_together_ride":
+    case "scene10_society_ride":
+    case "scene11_arrive_home":
       return "departure";
+    case "scene12_outfit_selection":
+    case "story_end":
+      return "dressing_room";
   }
 }
 
@@ -140,13 +195,22 @@ export function RomanticStoryExperience() {
   const [yesAnswerInput, setYesAnswerInput] = useState("");
   const [isCorrectNameGuess, setIsCorrectNameGuess] = useState(true);
 
-  const [mindQuestionStep, setMindQuestionStep] = useState<1 | 2>(1);
   const [mindButtonsVisible, setMindButtonsVisible] = useState(false);
   const [mindYesInput, setMindYesInput] = useState("");
   const [isMindYukuGuess, setIsMindYukuGuess] = useState(true);
   const [mindNoStep, setMindNoStep] = useState<1 | 2>(1);
 
   const [departureSpeechStep, setDepartureSpeechStep] = useState<1 | 2>(1);
+  const [meetingBubbleVisible, setMeetingBubbleVisible] = useState(false);
+  const [meetingSpeechStep, setMeetingSpeechStep] = useState<1 | 2>(1);
+  const [askButtonsVisible, setAskButtonsVisible] = useState(false);
+  const [askNoCount, setAskNoCount] = useState(0);
+  const [togetherBubbleVisible, setTogetherBubbleVisible] = useState(true);
+  const [societyBubbleText, setSocietyBubbleText] = useState<string | null>(null);
+  const [selectedDress, setSelectedDress] = useState<YukuDressOptionId | null>(null);
+  const [dressSnapshots, setDressSnapshots] = useState<Partial<Record<YukuDressOptionId, string>>>(
+    {},
+  );
   const [lightWashOpacity, setLightWashOpacity] = useState(0);
   const [endFadeOpacity, setEndFadeOpacity] = useState(0);
 
@@ -155,6 +219,7 @@ export function RomanticStoryExperience() {
   const [heartRevealReady, setHeartRevealReady] = useState(false);
   const [celebrationRevealComplete, setCelebrationRevealComplete] = useState(false);
   const [celebrationReady, setCelebrationReady] = useState(false);
+  const [celebrationFinalReady, setCelebrationFinalReady] = useState(false);
 
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [galleryIndex, setGalleryIndex] = useState<number | null>(null);
@@ -166,6 +231,7 @@ export function RomanticStoryExperience() {
     sceneElapsed: 0,
     totalElapsed: 0,
     walkCycle: 0,
+    walkCycleYuku: 0,
     washIntensity: 0,
     endFade: 0,
     isMindYukuGuess: true,
@@ -178,7 +244,17 @@ export function RomanticStoryExperience() {
     portalFinished: false,
     celebrationStarted: false,
     departureBellPlayed: false,
-    departureEndTriggered: false,
+    departureMeetingTriggered: false,
+    scene7TriggeredAsk: false,
+    askNoCount: 0,
+    lastNoClickElapsed: -10,
+    togetherBellPlayed: false,
+    togetherHandoffTriggered: false,
+    societyEndTriggered: false,
+    arriveBellPlayed: false,
+    arriveDoneTriggered: false,
+    pendingYukuDress: null as YukuDressOptionId | null,
+    lastDressChangeElapsed: -10,
     heartRevealStarted: false,
     orbitAutoFinished: false,
     resetRequested: false,
@@ -217,182 +293,195 @@ export function RomanticStoryExperience() {
       stage === "scene4_mind_yes_input" ||
       stage === "scene4_mind_yes_reply" ||
       stage === "scene4_mind_no_reply" ||
-      stage === "scene6_departure";
+      stage === "scene6_departure" ||
+      stage === "scene7_meeting" ||
+      stage === "scene8_ask_yuku" ||
+      stage === "scene9_together_ride" ||
+      stage === "scene10_society_ride" ||
+      stage === "scene11_arrive_home";
     engine.setGardenAmbience(inGarden);
   }, [stage]);
 
-  // Animated Cartoon Boy Speech + Lip-Sync & Synchronized UI Steps
+  // Written Story Dialogue & Silent Character Expressions (Heart & Mind questions are completely silent; background music continues)
   useEffect(() => {
     const voice = voiceRef.current;
     if (!voice) return;
 
     if (stage === "scene3_question") {
+      voice.stop();
       setQuestionStep(1);
       setQuestionButtonsVisible(false);
-      voice.speakDialogueSequence(
-        [
-          { text: "Hey Yuku... ❤️", mood: "happy", pauseAfterMs: 320 },
-          { text: "Do you know what's inside my heart?", mood: "ask", pauseAfterMs: 140 },
-        ],
-        {
-          onLineStart: (idx) => {
-            setQuestionStep(idx === 0 ? 1 : 2);
-          },
-          onComplete: () => {
-            setQuestionStep(2);
-            setQuestionButtonsVisible(true);
-          },
-        },
-      );
-      return () => voice.stop();
+      const tStep2 = window.setTimeout(() => setQuestionStep(2), 1300);
+      const tBtns = window.setTimeout(() => setQuestionButtonsVisible(true), 2950);
+      return () => {
+        window.clearTimeout(tStep2);
+        window.clearTimeout(tBtns);
+      };
     }
 
     if (stage === "scene3_yes_input") {
-      voice.speakDialogueSequence([
-        {
-          text: "Oh really? Then tell me... what do you think is inside my heart?",
-          mood: "ask",
-          pauseAfterMs: 120,
-        },
-      ]);
-      return () => voice.stop();
+      voice.stop();
+      return undefined;
     }
 
     if (stage === "scene3_yes_reply") {
+      voice.stop();
       directorRef.current.replySpeechDone = false;
-      const lines = isCorrectNameGuess
-        ? [
-            { text: "WOOOOW! You know me so well!", mood: "yay" as const, pauseAfterMs: 180 },
-            {
-              text: "You're absolutely right! Who else could possibly be inside my heart, if not you?",
-              mood: "loving" as const,
-              pauseAfterMs: 260,
-            },
-          ]
-        : [
-            {
-              text: "Aww, sweet guess! Come closer and see who's actually in my heart...",
-              mood: "loving" as const,
-              pauseAfterMs: 280,
-            },
-          ];
-      voice.speakDialogueSequence(lines, {
-        onComplete: () => {
+      const tDone = window.setTimeout(
+        () => {
           directorRef.current.replySpeechDone = true;
         },
-      });
-      return () => voice.stop();
+        isCorrectNameGuess ? 2800 : 2200,
+      );
+      return () => window.clearTimeout(tDone);
     }
 
     if (stage === "scene3_no_reply") {
+      voice.stop();
       setNoSpeechStep(1);
       directorRef.current.replySpeechDone = false;
-      voice.speakDialogueSequence(
-        [
-          {
-            text: "Haha! No worries! It's okay... let me show you!",
-            mood: "oops",
-            pauseAfterMs: 240,
-          },
-          {
-            text: "Look! There's something very special in here!",
-            mood: "loving",
-            pauseAfterMs: 280,
-          },
-        ],
-        {
-          onLineStart: (idx) => setNoSpeechStep(idx === 0 ? 1 : 2),
-          onComplete: () => {
-            directorRef.current.replySpeechDone = true;
-          },
-        },
-      );
-      return () => voice.stop();
+      const tStep2 = window.setTimeout(() => setNoSpeechStep(2), 1850);
+      const tDone = window.setTimeout(() => {
+        directorRef.current.replySpeechDone = true;
+      }, 3600);
+      return () => {
+        window.clearTimeout(tStep2);
+        window.clearTimeout(tDone);
+      };
     }
 
     if (stage === "scene4_mind_question") {
-      setMindQuestionStep(1);
+      voice.stop();
       setMindButtonsVisible(false);
-      voice.speakDialogueSequence(
-        [
-          { text: mindSurpriseCopy.lead, mood: "ask", pauseAfterMs: 300 },
-          { text: mindSurpriseCopy.question, mood: "ask", pauseAfterMs: 140 },
-        ],
-        {
-          onLineStart: (idx) => {
-            setMindQuestionStep(idx === 0 ? 1 : 2);
-          },
-          onComplete: () => {
-            setMindQuestionStep(2);
-            setMindButtonsVisible(true);
-          },
-        },
-      );
-      return () => voice.stop();
+      const tBtns = window.setTimeout(() => setMindButtonsVisible(true), 1750);
+      return () => window.clearTimeout(tBtns);
     }
 
     if (stage === "scene4_mind_yes_input") {
-      voice.speakDialogueSequence([
-        { text: mindSurpriseCopy.yesPrompt, mood: "ask", pauseAfterMs: 120 },
-      ]);
-      return () => voice.stop();
+      voice.stop();
+      return undefined;
     }
 
     if (stage === "scene4_mind_yes_reply") {
+      voice.stop();
       directorRef.current.replySpeechDone = false;
-      const lines = isMindYukuGuess
-        ? [
-            { text: mindSurpriseCopy.yesCorrectTitle, mood: "yay" as const, pauseAfterMs: 180 },
-            { text: mindSurpriseCopy.yesCorrectLine1, mood: "yay" as const, pauseAfterMs: 180 },
-            { text: mindSurpriseCopy.yesCorrectLine2, mood: "loving" as const, pauseAfterMs: 260 },
-          ]
-        : [
-            { text: mindSurpriseCopy.yesOtherLine1, mood: "happy" as const, pauseAfterMs: 180 },
-            { text: mindSurpriseCopy.yesOtherLine2, mood: "yay" as const, pauseAfterMs: 260 },
-          ];
-      voice.speakDialogueSequence(lines, {
-        onComplete: () => {
-          directorRef.current.replySpeechDone = true;
-        },
-      });
-      return () => voice.stop();
+      const tDone = window.setTimeout(() => {
+        directorRef.current.replySpeechDone = true;
+      }, 2200);
+      return () => window.clearTimeout(tDone);
     }
 
     if (stage === "scene4_mind_no_reply") {
+      voice.stop();
       setMindNoStep(1);
       directorRef.current.replySpeechDone = false;
-      voice.speakDialogueSequence(
-        [
-          { text: mindSurpriseCopy.noLine1, mood: "oops", pauseAfterMs: 200 },
-          { text: mindSurpriseCopy.noLine2, mood: "yay", pauseAfterMs: 260 },
-        ],
-        {
-          onLineStart: (idx) => setMindNoStep(idx === 0 ? 1 : 2),
-          onComplete: () => {
-            directorRef.current.replySpeechDone = true;
-          },
-        },
-      );
-      return () => voice.stop();
+      const tStep2 = window.setTimeout(() => setMindNoStep(2), 1450);
+      const tDone = window.setTimeout(() => {
+        directorRef.current.replySpeechDone = true;
+      }, 2800);
+      return () => {
+        window.clearTimeout(tStep2);
+        window.clearTimeout(tDone);
+      };
     }
 
     if (stage === "scene6_departure") {
+      voice.stop();
       setDepartureSpeechStep(1);
-      voice.speakDialogueSequence(
-        [
-          { text: "Well... enough surprises for now!", mood: "happy", pauseAfterMs: 220 },
-          { text: "Chalo, ab tumse milne chalte hain!", mood: "yay", pauseAfterMs: 140 },
-        ],
-        {
-          onLineStart: (idx) => setDepartureSpeechStep(idx === 0 ? 1 : 2),
-        },
+      const tStep2 = window.setTimeout(() => setDepartureSpeechStep(2), 1150);
+      return () => window.clearTimeout(tStep2);
+    }
+
+    if (stage === "scene7_meeting") {
+      voice.stop();
+      setMeetingBubbleVisible(false);
+      setMeetingSpeechStep(1);
+      const tShow = window.setTimeout(() => setMeetingBubbleVisible(true), 3750);
+      const tStep2 = window.setTimeout(() => setMeetingSpeechStep(2), 6850);
+      return () => {
+        window.clearTimeout(tShow);
+        window.clearTimeout(tStep2);
+      };
+    }
+
+    if (stage === "scene8_ask_yuku") {
+      voice.stop();
+      setAskButtonsVisible(false);
+      setAskNoCount(0);
+      const tBtns = window.setTimeout(() => setAskButtonsVisible(true), 950);
+      return () => window.clearTimeout(tBtns);
+    }
+
+    if (stage === "scene9_together_ride") {
+      voice.stop();
+      setTogetherBubbleVisible(true);
+      const tHide = window.setTimeout(() => setTogetherBubbleVisible(false), 3850);
+      return () => window.clearTimeout(tHide);
+    }
+
+    if (stage === "scene10_society_ride") {
+      voice.stop();
+      setSocietyBubbleText(null);
+      const t1 = window.setTimeout(
+        () => setSocietyBubbleText(societyJourneyCopy.enteringSocietyLine),
+        650,
       );
-      return () => voice.stop();
+      const t2 = window.setTimeout(() => setSocietyBubbleText(null), 5400);
+      const t3 = window.setTimeout(
+        () => setSocietyBubbleText(societyJourneyCopy.fountainLine),
+        12400,
+      );
+      const t4 = window.setTimeout(() => setSocietyBubbleText(null), 17400);
+      const t5 = window.setTimeout(
+        () => setSocietyBubbleText(societyJourneyCopy.arrivingHomeLine),
+        20100,
+      );
+      return () => {
+        window.clearTimeout(t1);
+        window.clearTimeout(t2);
+        window.clearTimeout(t3);
+        window.clearTimeout(t4);
+        window.clearTimeout(t5);
+      };
+    }
+
+    if (stage === "scene11_arrive_home") {
+      voice.stop();
+      setSocietyBubbleText(null);
+      const tShow = window.setTimeout(
+        () => setSocietyBubbleText(societyJourneyCopy.arrivedDoorLine),
+        4200,
+      );
+      return () => window.clearTimeout(tShow);
+    }
+
+    if (stage === "scene12_outfit_selection") {
+      voice.stop();
+      setSocietyBubbleText(null);
+      return undefined;
     }
 
     voice.stop();
     return undefined;
   }, [stage, isCorrectNameGuess, isMindYukuGuess]);
+
+  // Pre-render 3D dress mannequin preview cards smoothly when approaching the dressing room
+  useEffect(() => {
+    if (
+      (stage !== "scene11_arrive_home" && stage !== "scene12_outfit_selection") ||
+      webglUnavailable ||
+      Object.keys(dressSnapshots).length >= 3
+    ) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const snaps = renderDressPreviewSnapshots();
+      if (Object.keys(snaps).length > 0) {
+        setDressSnapshots(snaps);
+      }
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [stage, webglUnavailable, dressSnapshots]);
 
   // Wait EXACTLY 5000ms AFTER the 3D Heart opening finishes before fading in BOTH text & CONTINUE ❤️ together
   useEffect(() => {
@@ -405,7 +494,7 @@ export function RomanticStoryExperience() {
     return () => window.clearTimeout(timer);
   }, [stage, heartRevealComplete]);
 
-  // Wait EXACTLY 5000ms AFTER the full 3D Birthday Celebration reveal finishes before fading in BOTH messages & CONTINUE ❤️ together
+  // Wait EXACTLY 5000ms AFTER full 3D Birthday Celebration reveal finishes before fading in birthday message
   useEffect(() => {
     if (stage !== "scene5_celebration" || !celebrationRevealComplete) {
       setCelebrationReady(false);
@@ -415,6 +504,27 @@ export function RomanticStoryExperience() {
     const timer = window.setTimeout(() => setCelebrationReady(true), 5000);
     return () => window.clearTimeout(timer);
   }, [stage, celebrationRevealComplete]);
+
+  // Wait ANOTHER 5000ms AFTER birthday message appears before showing "Chalo, ab tumse milne chalte hain! ❤️" and auto-advancing to bicycle departure
+  useEffect(() => {
+    if (stage !== "scene5_celebration" || !celebrationReady) {
+      setCelebrationFinalReady(false);
+      return;
+    }
+    setCelebrationFinalReady(false);
+    let navTimer: number | undefined;
+    const msgTimer = window.setTimeout(() => {
+      setCelebrationFinalReady(true);
+      audioEngineRef.current?.playHeartBloom();
+      navTimer = window.setTimeout(() => {
+        setStage("scene6_departure");
+      }, 3400);
+    }, 5000);
+    return () => {
+      window.clearTimeout(msgTimer);
+      if (navTimer !== undefined) window.clearTimeout(navTimer);
+    };
+  }, [stage, celebrationReady]);
 
   // Sync React stage -> WebGL director ref
   useEffect(() => {
@@ -440,10 +550,39 @@ export function RomanticStoryExperience() {
         d.celebrationStarted = false;
         setCelebrationRevealComplete(false);
         setCelebrationReady(false);
+        setCelebrationFinalReady(false);
       }
       if (stage === "scene6_departure") {
         d.departureBellPlayed = false;
-        d.departureEndTriggered = false;
+        d.departureMeetingTriggered = false;
+        d.endFade = 0;
+        setEndFadeOpacity(0);
+      }
+      if (stage === "scene7_meeting") {
+        d.scene7TriggeredAsk = false;
+      }
+      if (stage === "scene8_ask_yuku") {
+        d.askNoCount = 0;
+        d.lastNoClickElapsed = -10;
+      }
+      if (stage === "scene9_together_ride") {
+        d.togetherBellPlayed = false;
+        d.togetherHandoffTriggered = false;
+        d.endFade = 0;
+        setEndFadeOpacity(0);
+      }
+      if (stage === "scene10_society_ride") {
+        d.societyEndTriggered = false;
+        d.endFade = 0;
+        setEndFadeOpacity(0);
+      }
+      if (stage === "scene11_arrive_home") {
+        d.arriveBellPlayed = false;
+        d.arriveDoneTriggered = false;
+        d.endFade = 0;
+        setEndFadeOpacity(0);
+      }
+      if (stage === "scene12_outfit_selection") {
         d.endFade = 0;
         setEndFadeOpacity(0);
       }
@@ -541,9 +680,39 @@ export function RomanticStoryExperience() {
     [mindYesInput],
   );
 
-  const handleContinueFromCelebration = useCallback(() => {
+  const handleAskYukuYes = useCallback(() => {
     audioEngineRef.current?.playClickSparkle(true);
-    setStage("scene6_departure");
+    audioEngineRef.current?.playHeartBloom();
+    setStage("scene9_together_ride");
+  }, []);
+
+  const handleAskYukuNo = useCallback(() => {
+    audioEngineRef.current?.playClickSparkle(false);
+    const d = directorRef.current;
+    d.askNoCount = Math.min(MAX_ASK_NO_CLICKS, d.askNoCount + 1);
+    d.lastNoClickElapsed = d.totalElapsed;
+    setAskNoCount((c) => Math.min(MAX_ASK_NO_CLICKS, c + 1));
+  }, []);
+
+  const handleSelectYukuDress = useCallback((dressId: YukuDressOptionId) => {
+    audioEngineRef.current?.playClickSparkle(true);
+    audioEngineRef.current?.playHeartBloom();
+    setSelectedDress(dressId);
+    const d = directorRef.current;
+    d.pendingYukuDress = dressId;
+    d.lastDressChangeElapsed = d.totalElapsed;
+  }, []);
+
+  const handleFinishWardrobe = useCallback(() => {
+    audioEngineRef.current?.playCelebrationFanfare();
+    setEndFadeOpacity(1);
+    setStage("story_end");
+  }, []);
+
+  const handleBackToWardrobe = useCallback(() => {
+    audioEngineRef.current?.playClickSparkle(true);
+    setEndFadeOpacity(0);
+    setStage("scene12_outfit_selection");
   }, []);
 
   const handleReplayFromEnd = useCallback(() => {
@@ -553,6 +722,7 @@ export function RomanticStoryExperience() {
     d.stage = "welcome";
     d.sceneElapsed = 0;
     d.walkCycle = 0;
+    d.walkCycleYuku = 0;
     d.washIntensity = 0;
     d.endFade = 0;
     d.replySpeechDone = false;
@@ -564,7 +734,17 @@ export function RomanticStoryExperience() {
     d.portalFinished = false;
     d.celebrationStarted = false;
     d.departureBellPlayed = false;
-    d.departureEndTriggered = false;
+    d.departureMeetingTriggered = false;
+    d.scene7TriggeredAsk = false;
+    d.askNoCount = 0;
+    d.lastNoClickElapsed = -10;
+    d.togetherBellPlayed = false;
+    d.togetherHandoffTriggered = false;
+    d.societyEndTriggered = false;
+    d.arriveBellPlayed = false;
+    d.arriveDoneTriggered = false;
+    d.pendingYukuDress = null;
+    d.lastDressChangeElapsed = -10;
     d.heartRevealStarted = false;
     d.orbitAutoFinished = false;
     d.resetRequested = true;
@@ -574,8 +754,16 @@ export function RomanticStoryExperience() {
     setHeartRevealReady(false);
     setCelebrationRevealComplete(false);
     setCelebrationReady(false);
+    setCelebrationFinalReady(false);
     setQuestionButtonsVisible(false);
     setMindButtonsVisible(false);
+    setMeetingBubbleVisible(false);
+    setMeetingSpeechStep(1);
+    setAskButtonsVisible(false);
+    setAskNoCount(0);
+    setTogetherBubbleVisible(true);
+    setSocietyBubbleText(null);
+    setSelectedDress(null);
     setYesAnswerInput("");
     setMindYesInput("");
     setGalleryIndex(null);
@@ -663,7 +851,7 @@ export function RomanticStoryExperience() {
     scene.environment = envRT.texture;
     pmremGenerator.dispose();
 
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 160);
+    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 240);
     camera.position.set(-14.2, 2.5, isMobileViewport ? 7.2 : 5.8);
     _lookCurrent.set(-10.2, 1.2, pathCenterZ(-10.2));
     camera.lookAt(_lookCurrent);
@@ -685,6 +873,7 @@ export function RomanticStoryExperience() {
     sunKeyLight.shadow.bias = -0.0005;
     sunKeyLight.shadow.normalBias = 0.02;
     scene.add(sunKeyLight);
+    scene.add(sunKeyLight.target);
 
     const pinkRimLight = new THREE.DirectionalLight(0xff9cc0, 0.82);
     pinkRimLight.position.set(-9, 6, -9);
@@ -692,13 +881,26 @@ export function RomanticStoryExperience() {
 
     const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
 
-    // 1. Countryside Garden World
+    // 1. Countryside Garden World + Luxury Residential Society + Couple's Dream Home
     const gardenWorld = createGardenWorld(maxAnisotropy, isMobileViewport);
     scene.add(gardenWorld.group);
 
-    // 2. Semi-Realistic 3D Boy & Vintage Bicycle
+    const luxurySociety = createLuxurySociety(maxAnisotropy, isMobileViewport);
+    luxurySociety.group.visible = false;
+    scene.add(luxurySociety.group);
+
+    // 1b. Luxury Couture 3D Dressing Room Stage
+    const dressingRoom = createLuxuryDressingRoom(isMobileViewport);
+    dressingRoom.group.visible = false;
+    scene.add(dressingRoom.group);
+
+    // 2. Semi-Realistic 3D Boy & Two-Person Tandem Bicycle + Yuku Character Rig
     const boyRig = createBicycleBoyRig(maxAnisotropy);
     scene.add(boyRig.root);
+
+    const yukuRig = createYukuGirlRig(maxAnisotropy);
+    yukuRig.root.visible = false;
+    scene.add(yukuRig.root);
 
     // 3. 3D Photo Heart Sanctuary Group
     const heartStageGroup = new THREE.Group();
@@ -951,6 +1153,21 @@ export function RomanticStoryExperience() {
       return -Math.atan2(slopeDz, 0.25);
     };
 
+    const computeSocietyYaw = (x: number) => {
+      const slopeDz = societyRoadZ(x + 0.25) - societyRoadZ(x);
+      return -Math.atan2(slopeDz, 0.25);
+    };
+
+    const societyRoadHeightAt = (x: number, z: number) => {
+      const societyBlend = THREE.MathUtils.smoothstep(x, 49.5, 52.5);
+      return THREE.MathUtils.lerp(groundHeightAt(x, z), 0.044, societyBlend);
+    };
+
+    const faceYaw = (fromX: number, fromZ: number, toX: number, toZ: number) =>
+      Math.atan2(-(toZ - fromZ), toX - fromX);
+
+    let lastSocietyBikeX = TOGETHER_RIDE_HANDOFF_X;
+
     const tick = () => {
       if (disposed) return;
       const delta = Math.min(clock.getDelta(), 0.05);
@@ -970,8 +1187,16 @@ export function RomanticStoryExperience() {
         userInteractingOrbit = false;
         lastCaptionShown = false;
         lastCelebrationDone = false;
+        lastSocietyBikeX = TOGETHER_RIDE_HANDOFF_X;
         gardenWorld.group.visible = true;
+        luxurySociety.group.visible = false;
+        dressingRoom.group.visible = false;
+        gardenWorld.setGoldenHour(0);
         boyRig.root.visible = true;
+        boyRig.bicycleGroup.visible = true;
+        boyRig.setOutfit("casual");
+        yukuRig.root.visible = false;
+        yukuRig.setDress("gardenPink", false);
         heartStageGroup.visible = false;
         celebrationStage.group.visible = false;
         mindPortal.group.visible = false;
@@ -983,7 +1208,7 @@ export function RomanticStoryExperience() {
         scene.background = _bgGardenColor;
       }
 
-      // Parked bicycle position beside shade tree at PARKED_BIKE_X
+      // Parked two-person tandem bicycle position beside shade tree at PARKED_BIKE_X
       const parkedBikeZ = pathCenterZ(PARKED_BIKE_X) - 0.55;
       const parkedBikeY = groundHeightAt(PARKED_BIKE_X, parkedBikeZ);
       const parkedBikeYaw = computePathYaw(PARKED_BIKE_X);
@@ -991,11 +1216,13 @@ export function RomanticStoryExperience() {
       // Stand-beside-bicycle world position
       const cosPB = Math.cos(parkedBikeYaw);
       const sinPB = Math.sin(parkedBikeYaw);
-      const standBesideBikeX = PARKED_BIKE_X + 0.05 * cosPB + 0.54 * sinPB;
-      const standBesideBikeZ = parkedBikeZ - 0.05 * sinPB + 0.54 * cosPB;
+      const standBesideBikeX =
+        PARKED_BIKE_X + TANDEM_BIKE_STAND_BESIDE_X * cosPB + TANDEM_BIKE_STAND_BESIDE_Z * sinPB;
+      const standBesideBikeZ =
+        parkedBikeZ - TANDEM_BIKE_STAND_BESIDE_X * sinPB + TANDEM_BIKE_STAND_BESIDE_Z * cosPB;
       const standBesideBikeY = groundHeightAt(standBesideBikeX, standBesideBikeZ);
 
-      // Smoothly shift lighting tint for welcome vs twilight-mind vs morning garden
+      // Smoothly shift lighting tint for welcome vs twilight-mind vs golden-hour meeting vs morning garden
       const isWelcome = d.stage === "welcome";
       const isMindMood =
         d.stage === "scene4_mind_question" ||
@@ -1003,14 +1230,84 @@ export function RomanticStoryExperience() {
         d.stage === "scene4_mind_yes_reply" ||
         d.stage === "scene4_mind_no_reply" ||
         d.stage === "scene4_mind_portal";
+      const isDressingStage = d.stage === "scene12_outfit_selection" || d.stage === "story_end";
+      const isGoldenMood =
+        d.stage === "scene6_departure" ||
+        d.stage === "scene7_meeting" ||
+        d.stage === "scene8_ask_yuku" ||
+        d.stage === "scene9_together_ride" ||
+        d.stage === "scene10_society_ride" ||
+        d.stage === "scene11_arrive_home";
+
+      const showSociety =
+        d.stage === "scene9_together_ride" ||
+        d.stage === "scene10_society_ride" ||
+        d.stage === "scene11_arrive_home";
+
+      luxurySociety.group.visible = showSociety;
+      dressingRoom.group.visible = isDressingStage;
+
+      if (!isDressingStage) {
+        boyRig.bicycleGroup.visible = true;
+      }
+
+      gardenWorld.setGoldenHour(isGoldenMood ? 1 : 0);
+      yukuRig.root.visible = isGoldenMood || isDressingStage;
+
       hemiLight.color.lerp(
-        isMindMood ? _hemiSkyMind : isWelcome ? _hemiSkyWelcome : _hemiSkyGarden,
+        isDressingStage
+          ? _hemiSkyDressing
+          : isMindMood
+            ? _hemiSkyMind
+            : isGoldenMood
+              ? _hemiSkyGolden
+              : isWelcome
+                ? _hemiSkyWelcome
+                : _hemiSkyGarden,
         1 - Math.exp(-3.5 * delta),
       );
       pinkRimLight.color.lerp(
-        isMindMood ? _rimMindColor : isWelcome ? _rimWelcomeColor : _rimGardenColor,
+        isDressingStage
+          ? _rimDressingColor
+          : isMindMood
+            ? _rimMindColor
+            : isGoldenMood
+              ? _rimGoldenColor
+              : isWelcome
+                ? _rimWelcomeColor
+                : _rimGardenColor,
         1 - Math.exp(-3.5 * delta),
       );
+      sunKeyLight.color.lerp(
+        isGoldenMood ? _sunKeyGoldenColor : _sunKeyGardenColor,
+        1 - Math.exp(-3.5 * delta),
+      );
+
+      // Keep directional shadows centered near active scene X so long rides always cast crisp shadows
+      if (isDressingStage) {
+        sunKeyLight.position.set(1.8, 4.6, 3.8);
+        sunKeyLight.target.position.set(0, 0.85, 0);
+      } else {
+        const shadowFocusX =
+          d.stage === "scene7_meeting" || d.stage === "scene8_ask_yuku"
+            ? 35
+            : d.stage === "scene9_together_ride"
+              ? 42
+              : d.stage === "scene10_society_ride"
+                ? lastSocietyBikeX
+                : d.stage === "scene11_arrive_home"
+                  ? DREAM_HOME_PARK_X + 3
+                  : d.stage === "scene6_departure"
+                    ? THREE.MathUtils.lerp(
+                        0,
+                        34,
+                        THREE.MathUtils.clamp((d.sceneElapsed - 4.7) / 10.6, 0, 1),
+                      )
+                    : 0;
+        sunKeyLight.position.set(shadowFocusX + 10, isGoldenMood ? 12.5 : 15, 9);
+        sunKeyLight.target.position.set(shadowFocusX, 0, societyRoadZ(shadowFocusX));
+      }
+      sunKeyLight.target.updateMatrixWorld();
 
       // ===================================================================
       // WELCOME: New 3D Start Page with Waving Boy, Butterflies, Flowers, Floating 3D Hearts & NO Photos
@@ -1374,10 +1671,12 @@ export function RomanticStoryExperience() {
           mountT: 0,
           dismountT: 1,
           turnT: 1,
+          headYawOffset: Math.sin(elapsed * 1.05) * 0.06,
+          headPitchOffset: Math.sin(elapsed * 1.45) * 0.03,
           breezeStrength: 0.4,
           expression,
           heartPulseScale,
-          talkingAmount: talkLevel,
+          talkingAmount: 0,
           gestureHint,
         });
 
@@ -1444,17 +1743,16 @@ export function RomanticStoryExperience() {
           }
         } else if (d.stage === "scene4_mind_yes_reply" || d.stage === "scene4_mind_no_reply") {
           const canEnterPortal =
-            d.sceneElapsed >= 2.8 && (d.replySpeechDone || d.sceneElapsed >= 6.6);
-          if (d.sceneElapsed >= 2.0 && !d.mindBloomPlayed) {
+            d.sceneElapsed >= 2.6 && (d.replySpeechDone || d.sceneElapsed >= 5.6);
+          if (d.sceneElapsed >= 1.9 && !d.mindBloomPlayed) {
             d.mindBloomPlayed = true;
             audioEngineRef.current?.playHeartBloom();
           }
-          const wash = canEnterPortal ? Math.min(0.68, d.washIntensity + delta * 1.1) : 0;
-          if (Math.abs(wash - d.washIntensity) > 0.02) {
-            d.washIntensity = wash;
-            setLightWashOpacity(wash);
+          if (d.washIntensity !== 0) {
+            d.washIntensity = 0;
+            setLightWashOpacity(0);
           }
-          if (canEnterPortal && d.washIntensity >= 0.58 && !d.mindTriggeredTransition) {
+          if (canEnterPortal && !d.mindTriggeredTransition) {
             d.mindTriggeredTransition = true;
             d.stage = "scene4_mind_portal";
             d.sceneElapsed = 0;
@@ -1463,60 +1761,139 @@ export function RomanticStoryExperience() {
         }
       }
       // ===================================================================
-      // SCENE 4B: IMMERSIVE 3D MIND PORTAL & TUNNEL JOURNEY INSIDE HIS MIND
+      // SCENE 4B: BOY GESTURES TO HIS HEAD -> MIND PORTAL OPENS ABOVE HIM -> CAMERA ENTERS HIS MIND
       // ===================================================================
       else if (d.stage === "scene4_mind_portal") {
-        gardenWorld.group.visible = false;
-        boyRig.root.visible = false;
         heartStageGroup.visible = false;
         celebrationStage.group.visible = false;
         welcomeDecorGroup.visible = false;
         mindPortal.group.visible = true;
         controls.enabled = false;
 
-        fog.color.copy(_fogMindColor);
-        fog.density = 0.032;
-        scene.background = _bgMindColor;
-
         const se = d.sceneElapsed;
-        const portalDuration = 4.2;
+        const portalDuration = 5.6;
         const progress = THREE.MathUtils.clamp(se / portalDuration, 0, 1);
+
+        const portalY = standBesideBikeY + 2.72;
+        const portalZ = standBesideBikeZ - 0.15;
+        mindPortal.group.position.set(standBesideBikeX, portalY, portalZ);
+        mindPortal.update(elapsed, delta, progress);
 
         if (!d.portalStarted) {
           d.portalStarted = true;
-          camera.position.set(0, 0.15, 4.9);
-          _lookCurrent.set(0, 0, -4.0);
+        }
+
+        const inOpeningPhase = progress < 0.44;
+        if (inOpeningPhase) {
+          gardenWorld.group.visible = true;
+          boyRig.root.visible = true;
+
+          fog.color.lerp(_fogMindColor, 1 - Math.exp(-3.0 * delta));
+          fog.density = THREE.MathUtils.damp(fog.density, 0.025, 3.0, delta);
+          scene.background = _bgMindColor;
+
+          _bikePos.set(PARKED_BIKE_X, parkedBikeY, parkedBikeZ);
+          _boyPos.set(standBesideBikeX, standBesideBikeY, standBesideBikeZ);
+
+          boyRig.updateAnimation({
+            elapsed,
+            delta,
+            bikePos: _bikePos,
+            bikeYaw: parkedBikeYaw,
+            boyPos: _boyPos,
+            boyYaw: -Math.PI / 2,
+            walkCycle: d.walkCycle,
+            speed: 0,
+            mode: "standing",
+            mountT: 0,
+            dismountT: 1,
+            turnT: 1,
+            breezeStrength: 0.4,
+            expression: "excited",
+            heartPulseScale: 0,
+            talkingAmount: 0,
+            gestureHint: "pointToHead",
+          });
+
+          _boyFocus.set(standBesideBikeX, standBesideBikeY + 1.2, standBesideBikeZ);
+          _heroFlyTarget.set(
+            standBesideBikeX + 1.15 + Math.cos(elapsed * 1.8) * 0.35,
+            standBesideBikeY + 1.55 + Math.sin(elapsed * 2.4) * 0.16,
+            standBesideBikeZ + 0.65,
+          );
+          gardenWorld.update(elapsed, delta, {
+            butterflyFocus: _boyFocus,
+            heroButterflyTarget: _heroFlyTarget,
+          });
+
+          const frameT = THREE.MathUtils.smoothstep(progress, 0, 0.22);
+          const enterT = THREE.MathUtils.smoothstep(progress, 0.2, 0.44);
+
+          const frameCamX = standBesideBikeX + 0.08;
+          const frameCamY = THREE.MathUtils.lerp(
+            standBesideBikeY + 1.46,
+            standBesideBikeY + 1.98,
+            frameT,
+          );
+          const frameCamZ = THREE.MathUtils.lerp(
+            (standBesideBikeZ + 3.15) * mobileFactor,
+            (standBesideBikeZ + 3.55) * mobileFactor,
+            frameT,
+          );
+          const frameLookY = THREE.MathUtils.lerp(
+            standBesideBikeY + 1.28,
+            standBesideBikeY + 1.96,
+            frameT,
+          );
+
+          _camTargetPos.set(
+            THREE.MathUtils.lerp(frameCamX, standBesideBikeX, enterT),
+            THREE.MathUtils.lerp(frameCamY, portalY, enterT),
+            THREE.MathUtils.lerp(frameCamZ, portalZ - 0.35, enterT),
+          );
+          _camTargetLook.set(
+            standBesideBikeX,
+            THREE.MathUtils.lerp(frameLookY, portalY, enterT),
+            THREE.MathUtils.lerp(standBesideBikeZ, portalZ - 8.5, enterT),
+          );
+
+          camera.position.lerp(_camTargetPos, 1 - Math.exp(-7.5 * delta));
+          _lookCurrent.lerp(_camTargetLook, 1 - Math.exp(-8.0 * delta));
           camera.lookAt(_lookCurrent);
-        }
+        } else {
+          gardenWorld.group.visible = false;
+          boyRig.root.visible = false;
+          fog.color.copy(_fogMindColor);
+          fog.density = 0.032;
+          scene.background = _bgMindColor;
 
-        mindPortal.update(elapsed, delta, progress);
+          // Smooth camera flight straight through the glowing inner-mind tunnel
+          const flyEase = THREE.MathUtils.smoothstep(progress, 0.44, 0.98);
+          const camZ = THREE.MathUtils.lerp(portalZ - 0.35, portalZ - 22.8, flyEase);
+          const camX = standBesideBikeX + Math.sin(flyEase * Math.PI * 1.4) * 0.22;
+          const camY = portalY + Math.cos(flyEase * Math.PI * 1.2) * 0.14;
 
-        // Smooth camera dolly into the glowing portal & through the inner-mind tunnel
-        const flyEase = THREE.MathUtils.smoothstep(progress, 0.06, 0.96);
-        const camZ = THREE.MathUtils.lerp(4.9, -19.5, flyEase);
-        const camX = Math.sin(progress * Math.PI * 1.5) * 0.24;
-        const camY = Math.cos(progress * Math.PI * 1.2) * 0.16;
+          camera.position.set(camX, camY, camZ);
+          _lookCurrent.set(
+            standBesideBikeX + (camX - standBesideBikeX) * 0.4,
+            portalY + (camY - portalY) * 0.4,
+            camZ - 6.5,
+          );
+          camera.lookAt(_lookCurrent);
 
-        camera.position.set(camX, camY, camZ);
-        _lookCurrent.set(camX * 0.4, camY * 0.4, camZ - 6.5);
-        camera.lookAt(_lookCurrent);
+          // Subtle tunnel speed FOV expansion (45 -> 56 deg)
+          const targetFov = THREE.MathUtils.lerp(45, 56, Math.sin(flyEase * Math.PI * 0.85));
+          if (Math.abs(camera.fov - targetFov) > 0.05) {
+            camera.fov = targetFov;
+            camera.updateProjectionMatrix();
+          }
 
-        // Subtle tunnel speed FOV expansion (45 -> 56 deg)
-        const targetFov = THREE.MathUtils.lerp(45, 56, Math.sin(progress * Math.PI * 0.85));
-        if (Math.abs(camera.fov - targetFov) > 0.05) {
-          camera.fov = targetFov;
-          camera.updateProjectionMatrix();
-        }
-
-        // Fade out entrance wash gently, then bloom warm rose-gold near tunnel exit
-        if (progress < 0.28) {
-          const fadeOut = Math.max(0, d.washIntensity - delta * 1.8);
-          d.washIntensity = fadeOut;
-          setLightWashOpacity(fadeOut);
-        } else if (progress >= 0.78) {
-          const exitWash = THREE.MathUtils.smoothstep(progress, 0.78, 0.98);
-          d.washIntensity = exitWash;
-          setLightWashOpacity(exitWash);
+          // Bloom warm rose-gold near tunnel exit into celebration world
+          if (progress >= 0.82) {
+            const exitWash = THREE.MathUtils.smoothstep(progress, 0.82, 0.98);
+            d.washIntensity = exitWash;
+            setLightWashOpacity(exitWash);
+          }
         }
 
         if (progress >= 1 && !d.portalFinished) {
@@ -1664,51 +2041,51 @@ export function RomanticStoryExperience() {
         }
 
         const se = d.sceneElapsed;
-        const orbitAngle = Math.sin(se * 0.28) * 0.22;
+        const orbitAngle = Math.sin(se * 0.24) * 0.34;
         const dist =
-          (isMobileViewport ? 10.6 : 7.9) - THREE.MathUtils.smoothstep(se, 0, 2.2) * 0.35;
+          (isMobileViewport ? 12.1 : 8.75) - THREE.MathUtils.smoothstep(se, 0, 2.4) * 0.42;
         _camTargetPos.set(
           Math.sin(orbitAngle) * dist,
-          (isMobileViewport ? 0.85 : 0.92) + Math.sin(se * 0.45) * 0.16,
+          (isMobileViewport ? 1.08 : 1.18) + Math.sin(se * 0.42) * 0.18,
           Math.cos(orbitAngle) * dist,
         );
-        // Frame stage slightly higher so bottom text card never overlaps photo1 or cake
-        _camTargetLook.set(-0.04, isMobileViewport ? -0.35 : -0.18, 0.15);
+        // Frame upper 70% around hero photo1 portrait, floral arch, cake & garden so bottom message never overlaps
+        _camTargetLook.set(0.05, isMobileViewport ? -0.72 : -0.45, 0.1);
 
         camera.position.lerp(_camTargetPos, 1 - Math.exp(-2.8 * delta));
         _lookCurrent.lerp(_camTargetLook, 1 - Math.exp(-3.4 * delta));
         camera.lookAt(_lookCurrent);
       }
       // ===================================================================
-      // SCENE 6: LET'S GO MEET HER! ("Chalo, ab tumse milne chalte hain!")
-      // Stands beside bike -> Approaches handlebars -> Mounts -> Rides away!
+      // SCENE 6: BOY WALKS TO TWO-PERSON BIKE & RIDES GOLDEN-HOUR PATH TO YUKU
       // ===================================================================
-      else if (d.stage === "scene6_departure" || d.stage === "story_end") {
+      else if (d.stage === "scene6_departure") {
         gardenWorld.group.visible = true;
         boyRig.root.visible = true;
+        yukuRig.root.visible = true;
         heartStageGroup.visible = false;
         celebrationStage.group.visible = false;
         mindPortal.group.visible = false;
         welcomeDecorGroup.visible = false;
         controls.enabled = false;
 
-        fog.color.copy(_fogGardenColor);
-        fog.density = 0.015;
-        scene.background = _bgGardenColor;
+        fog.color.lerp(_fogGoldenColor, 1 - Math.exp(-2.8 * delta));
+        fog.density = 0.013;
+        scene.background = _bgGoldenColor;
 
         const se = d.sceneElapsed;
-        const speechEnd = 3.55;
-        const gripEnd = 4.4;
-        const mountEnd = 5.75;
-        const rideEnd = 13.8;
+        const speechEnd = 2.85;
+        const gripEnd = 3.65;
+        const mountEnd = 4.9;
+        const rideEnd = 15.2;
 
         const rideT = THREE.MathUtils.clamp((se - mountEnd) / (rideEnd - mountEnd), 0, 1);
         const rideEase = rideT * rideT * (3 - 2 * rideT);
 
-        const currentBikeX = THREE.MathUtils.lerp(PARKED_BIKE_X, RIDE_END_X, rideEase);
+        const currentBikeX = THREE.MathUtils.lerp(PARKED_BIKE_X, MEETING_BIKE_STOP_X, rideEase);
         const bikeShiftZ = THREE.MathUtils.lerp(
           -0.55,
-          0,
+          -0.28,
           THREE.MathUtils.smoothstep(rideT, 0, 0.16),
         );
         const currentBikeZ = pathCenterZ(currentBikeX) + bikeShiftZ;
@@ -1724,9 +2101,9 @@ export function RomanticStoryExperience() {
           currentBikeZ - lx * sinY + lz * cosY,
         ];
 
-        const [standX, standZ] = toWorld(0.05, 0.54);
-        const [gripX, gripZ] = toWorld(-0.02, 0.44);
-        const [seatX, seatZ] = toWorld(-0.21, 0);
+        const [standX, standZ] = toWorld(TANDEM_BIKE_STAND_BESIDE_X, TANDEM_BIKE_STAND_BESIDE_Z);
+        const [gripX, gripZ] = toWorld(0.02, 0.44);
+        const [seatX, seatZ] = toWorld(TANDEM_BIKE_BOY_SEAT_X, 0);
 
         let boyX = standX;
         let boyZ = standZ;
@@ -1763,10 +2140,9 @@ export function RomanticStoryExperience() {
         _boyPos.set(boyX, groundHeightAt(boyX, boyZ), boyZ);
         const speed =
           se >= mountEnd
-            ? ((RIDE_END_X - PARKED_BIKE_X) * 6 * rideT * (1 - rideT)) / (rideEnd - mountEnd)
+            ? ((MEETING_BIKE_STOP_X - PARKED_BIKE_X) * 6 * rideT * (1 - rideT)) /
+              (rideEnd - mountEnd)
             : 0;
-
-        const departureTalk = se < speechEnd ? (voiceRef.current?.getLipSyncLevel() ?? 0) : 0;
 
         boyRig.updateAnimation({
           elapsed,
@@ -1781,44 +2157,70 @@ export function RomanticStoryExperience() {
           mountT,
           dismountT: 0,
           turnT: se < speechEnd ? 1 : 0,
-          breezeStrength: 0.7 + Math.min(1, speed * 0.28),
+          breezeStrength: 0.72 + Math.min(1, speed * 0.28),
           expression: "excited",
           heartPulseScale: 0,
-          talkingAmount: departureTalk,
+          talkingAmount: 0,
           gestureHint: se < speechEnd ? "yay" : "idle",
         });
 
-        // Cinematic Camera Shots for Scene 6 Departure
+        // Yuku waits sweetly in the sunlit floral clearing ahead at MEETING_CLEARING_X
+        const yukuWaitX = MEETING_CLEARING_X;
+        const yukuWaitZ = pathCenterZ(MEETING_CLEARING_X) + 0.36;
+        const yukuWaitY = groundHeightAt(yukuWaitX, yukuWaitZ);
+        _yukuPos.set(yukuWaitX, yukuWaitY, yukuWaitZ);
+        const yukuApproachWave = rideT > 0.76 ? "waving" : "standing";
+        yukuRig.updateAnimation({
+          elapsed,
+          delta,
+          yukuPos: _yukuPos,
+          yukuYaw: faceYaw(yukuWaitX, yukuWaitZ, currentBikeX, currentBikeZ),
+          walkCycle: 0,
+          speed: 0,
+          mode: yukuApproachWave,
+          mountT: 0,
+          turnT: 1,
+          breezeStrength: 0.55,
+          expression: rideT > 0.76 ? "happy" : "smiling",
+        });
+
+        // Smooth camera tracking from beside bike -> side takeoff -> close-up smile -> wide golden clearing reveal
         if (se < speechEnd) {
           _camTargetPos.set(standX + 0.12, standBesideBikeY + 1.48, (standZ + 3.2) * mobileFactor);
           _camTargetLook.set(standX, standBesideBikeY + 1.24, standZ);
         } else if (se < mountEnd + 2.2) {
-          // Side / Three-Quarter Mount & Takeoff Shot
           _camTargetPos.set(
-            currentBikeX + 1.2,
+            currentBikeX + 1.15,
             currentBikeY + 1.65,
-            (currentBikeZ + 4.35) * mobileFactor,
+            (currentBikeZ + 4.45) * mobileFactor,
           );
-          _camTargetLook.set(currentBikeX + 0.15, currentBikeY + 1.18, currentBikeZ);
-        } else if (se < mountEnd + 4.6) {
-          // Front Joyful Smiling Close-Up Shot while riding
+          _camTargetLook.set(currentBikeX - 0.1, currentBikeY + 1.15, currentBikeZ);
+        } else if (se < mountEnd + 5.0) {
           _camTargetPos.set(
-            currentBikeX + 3.35 * mobileFactor,
-            currentBikeY + 1.52,
-            currentBikeZ + 1.35,
+            currentBikeX + 3.45 * mobileFactor,
+            currentBikeY + 1.56,
+            currentBikeZ + 1.5,
           );
-          _camTargetLook.set(currentBikeX + 0.1, currentBikeY + 1.28, currentBikeZ);
+          _camTargetLook.set(currentBikeX, currentBikeY + 1.26, currentBikeZ);
         } else {
-          // Wide Romantic Rear Horizon Departure Shot -> Heading to Meet Yuku!
+          // Sweeping over-shoulder shot revealing the floral clearing & Yuku ahead!
           _camTargetPos.set(
-            currentBikeX - 3.6 * mobileFactor,
-            currentBikeY + 2.1,
-            currentBikeZ + 1.2,
+            currentBikeX - 3.95 * mobileFactor,
+            currentBikeY + 2.05,
+            currentBikeZ + 1.55,
           );
           _camTargetLook.set(
-            currentBikeX + 3.8,
-            currentBikeY + 1.2,
-            pathCenterZ(currentBikeX + 3.8),
+            THREE.MathUtils.lerp(
+              currentBikeX + 3.8,
+              yukuWaitX,
+              THREE.MathUtils.smoothstep(rideT, 0.55, 1),
+            ),
+            currentBikeY + 1.22,
+            THREE.MathUtils.lerp(
+              pathCenterZ(currentBikeX + 3.8),
+              yukuWaitZ,
+              THREE.MathUtils.smoothstep(rideT, 0.55, 1),
+            ),
           );
         }
 
@@ -1835,22 +2237,981 @@ export function RomanticStoryExperience() {
         gardenWorld.update(elapsed, delta, {
           butterflyFocus: _boyFocus,
           heroButterflyTarget: _heroFlyTarget,
+          focusX: currentBikeX,
         });
 
-        // Smooth romantic golden-rose fade as he rides off toward Yuku
-        if (d.stage === "scene6_departure") {
-          const fade = THREE.MathUtils.smoothstep(se, 11.4, 13.6);
-          if (Math.abs(fade - d.endFade) > 0.02) {
-            d.endFade = fade;
-            setEndFadeOpacity(fade);
-          }
-          if (se >= 13.7 && !d.departureEndTriggered) {
-            d.departureEndTriggered = true;
-            d.stage = "story_end";
-            setEndFadeOpacity(1);
-            setStage("story_end");
+        if (se >= 15.45 && !d.departureMeetingTriggered) {
+          d.departureMeetingTriggered = true;
+          d.stage = "scene7_meeting";
+          d.sceneElapsed = 0;
+          setStage("scene7_meeting");
+        }
+      }
+      // ===================================================================
+      // SCENE 7: FIRST MEETING IN SUNLIT FLORAL CLEARING (SILENT DIALOGUES)
+      // ===================================================================
+      else if (d.stage === "scene7_meeting") {
+        gardenWorld.group.visible = true;
+        boyRig.root.visible = true;
+        yukuRig.root.visible = true;
+        heartStageGroup.visible = false;
+        celebrationStage.group.visible = false;
+        mindPortal.group.visible = false;
+        welcomeDecorGroup.visible = false;
+        controls.enabled = false;
+
+        fog.color.copy(_fogGoldenColor);
+        fog.density = 0.012;
+        scene.background = _bgGoldenColor;
+
+        const se = d.sceneElapsed;
+        const stopEnd = 1.3;
+        const dismountEnd = 2.45;
+        const walkEnd = 4.05;
+
+        const stopT = THREE.MathUtils.clamp(se / stopEnd, 0, 1);
+        const stopEase = 1 - Math.pow(1 - stopT, 3);
+        const currentBikeX = THREE.MathUtils.lerp(
+          MEETING_BIKE_STOP_X,
+          MEETING_BIKE_PARKED_X,
+          stopEase,
+        );
+        const currentBikeZ = pathCenterZ(currentBikeX) - 0.34;
+        const currentBikeY = groundHeightAt(currentBikeX, currentBikeZ);
+        const bikeYaw = computePathYaw(currentBikeX);
+        _bikePos.set(currentBikeX, currentBikeY, currentBikeZ);
+
+        const cosY = Math.cos(bikeYaw);
+        const sinY = Math.sin(bikeYaw);
+        const toWorld = (lx: number, lz: number): [number, number] => [
+          currentBikeX + lx * cosY + lz * sinY,
+          currentBikeZ - lx * sinY + lz * cosY,
+        ];
+
+        const [seatX, seatZ] = toWorld(TANDEM_BIKE_BOY_SEAT_X, 0);
+        const [besideX, besideZ] = toWorld(TANDEM_BIKE_STAND_BESIDE_X, TANDEM_BIKE_STAND_BESIDE_Z);
+
+        const yukuX = MEETING_CLEARING_X;
+        const yukuZ = pathCenterZ(MEETING_CLEARING_X) + 0.36;
+        const yukuY = groundHeightAt(yukuX, yukuZ);
+        _yukuPos.set(yukuX, yukuY, yukuZ);
+
+        const meetBoyX = 35.14;
+        const meetBoyZ = pathCenterZ(meetBoyX) + 0.28;
+
+        let boyX = seatX;
+        let boyZ = seatZ;
+        let boyYaw = bikeYaw;
+        let mode: BoyPoseMode = "riding";
+        let dismountT = 0;
+        let speed = 0;
+        let expression: BoyExpression = "smiling";
+        let gestureHint: BoyGestureHint = "idle";
+
+        if (se < stopEnd) {
+          mode = "riding";
+          speed =
+            ((MEETING_BIKE_PARKED_X - MEETING_BIKE_STOP_X) * 3 * (1 - stopT) * (1 - stopT)) /
+            stopEnd;
+        } else if (se < dismountEnd) {
+          dismountT = THREE.MathUtils.clamp((se - stopEnd) / (dismountEnd - stopEnd), 0, 1);
+          const dEase = THREE.MathUtils.smoothstep(dismountT, 0, 1);
+          boyX = THREE.MathUtils.lerp(seatX, besideX, dEase);
+          boyZ = THREE.MathUtils.lerp(seatZ, besideZ, dEase);
+          boyYaw = THREE.MathUtils.lerp(bikeYaw, faceYaw(besideX, besideZ, yukuX, yukuZ), dEase);
+          mode = "dismounting";
+        } else if (se < walkEnd) {
+          const wT = THREE.MathUtils.smoothstep(se, dismountEnd, walkEnd);
+          boyX = THREE.MathUtils.lerp(besideX, meetBoyX, wT);
+          boyZ = THREE.MathUtils.lerp(besideZ, meetBoyZ, wT);
+          boyYaw = faceYaw(boyX, boyZ, yukuX, yukuZ);
+          mode = "walking";
+          speed = 1.6;
+          d.walkCycle += delta * 7.6;
+          expression = "happy";
+        } else {
+          boyX = meetBoyX;
+          boyZ = meetBoyZ;
+          boyYaw = faceYaw(meetBoyX, meetBoyZ, yukuX, yukuZ);
+          mode = "standing";
+          if (se < 7.0) {
+            expression = "loving";
+            gestureHint = "ask";
+          } else {
+            expression = "excited";
+            gestureHint = "yay";
           }
         }
+
+        _boyPos.set(boyX, groundHeightAt(boyX, boyZ), boyZ);
+
+        boyRig.updateAnimation({
+          elapsed,
+          delta,
+          bikePos: _bikePos,
+          bikeYaw,
+          boyPos: _boyPos,
+          boyYaw,
+          walkCycle: d.walkCycle,
+          speed,
+          mode,
+          mountT: 0,
+          dismountT,
+          turnT: se >= walkEnd ? 1 : 0,
+          headYawOffset: Math.sin(elapsed * 1.1) * 0.04,
+          headPitchOffset: se >= walkEnd ? 0.02 : 0,
+          breezeStrength: 0.55,
+          expression,
+          heartPulseScale: 0,
+          talkingAmount: 0,
+          gestureHint,
+        });
+
+        const yukuWavePhase = se < 3.4;
+        yukuRig.updateAnimation({
+          elapsed,
+          delta,
+          yukuPos: _yukuPos,
+          yukuYaw: faceYaw(yukuX, yukuZ, boyX, boyZ),
+          walkCycle: 0,
+          speed: 0,
+          mode: yukuWavePhase ? "waving" : "standing",
+          mountT: 0,
+          turnT: 1,
+          headYawOffset: Math.cos(elapsed * 1.05) * 0.04,
+          breezeStrength: 0.55,
+          expression: se < 4.5 ? "happy" : se < 7.0 ? "loving" : "excited",
+        });
+
+        const midX = (boyX + yukuX) * 0.5;
+        const midZ = (boyZ + yukuZ) * 0.5;
+        const closeT = THREE.MathUtils.smoothstep(se, 3.6, 8.2);
+        _camTargetPos.set(
+          THREE.MathUtils.lerp(35.3, midX + 0.1, closeT),
+          THREE.MathUtils.lerp(1.95, yukuY + 1.48, closeT),
+          (midZ + THREE.MathUtils.lerp(4.75, 3.25, closeT)) * mobileFactor,
+        );
+        _camTargetLook.set(THREE.MathUtils.lerp(35.35, midX, closeT), yukuY + 1.24, midZ);
+
+        camera.position.lerp(_camTargetPos, 1 - Math.exp(-3.4 * delta));
+        _lookCurrent.lerp(_camTargetLook, 1 - Math.exp(-3.8 * delta));
+        camera.lookAt(_lookCurrent);
+
+        _boyFocus.set(midX, yukuY + 1.25, midZ);
+        _heroFlyTarget.set(
+          midX + Math.cos(elapsed * 1.6) * 0.65,
+          yukuY + 1.85 + Math.sin(elapsed * 2.2) * 0.18,
+          midZ + 0.45,
+        );
+        gardenWorld.update(elapsed, delta, {
+          butterflyFocus: _boyFocus,
+          heroButterflyTarget: _heroFlyTarget,
+          focusX: midX,
+        });
+
+        if (se >= 10.6 && !d.scene7TriggeredAsk) {
+          d.scene7TriggeredAsk = true;
+          d.stage = "scene8_ask_yuku";
+          d.sceneElapsed = 0;
+          setStage("scene8_ask_yuku");
+        }
+      }
+      // ===================================================================
+      // SCENE 8: BOY EXTENDS HAND & ASKS YUKU ("Will you come with me? ❤️")
+      // ===================================================================
+      else if (d.stage === "scene8_ask_yuku") {
+        gardenWorld.group.visible = true;
+        boyRig.root.visible = true;
+        yukuRig.root.visible = true;
+        heartStageGroup.visible = false;
+        celebrationStage.group.visible = false;
+        mindPortal.group.visible = false;
+        welcomeDecorGroup.visible = false;
+        controls.enabled = false;
+
+        fog.color.copy(_fogGoldenColor);
+        fog.density = 0.012;
+        scene.background = _bgGoldenColor;
+
+        const currentBikeX = MEETING_BIKE_PARKED_X;
+        const currentBikeZ = pathCenterZ(currentBikeX) - 0.34;
+        const currentBikeY = groundHeightAt(currentBikeX, currentBikeZ);
+        const bikeYaw = computePathYaw(currentBikeX);
+        _bikePos.set(currentBikeX, currentBikeY, currentBikeZ);
+
+        const boyX = 35.14;
+        const boyZ = pathCenterZ(boyX) + 0.28;
+        const boyY = groundHeightAt(boyX, boyZ);
+        _boyPos.set(boyX, boyY, boyZ);
+
+        const yukuX = MEETING_CLEARING_X;
+        const yukuZ = pathCenterZ(MEETING_CLEARING_X) + 0.36;
+        const yukuY = groundHeightAt(yukuX, yukuZ);
+        _yukuPos.set(yukuX, yukuY, yukuZ);
+
+        boyRig.updateAnimation({
+          elapsed,
+          delta,
+          bikePos: _bikePos,
+          bikeYaw,
+          boyPos: _boyPos,
+          boyYaw: faceYaw(boyX, boyZ, yukuX, yukuZ),
+          walkCycle: d.walkCycle,
+          speed: 0,
+          mode: "standing",
+          mountT: 0,
+          dismountT: 1,
+          turnT: 1,
+          headYawOffset: Math.sin(elapsed * 0.95) * 0.04,
+          breezeStrength: 0.52,
+          expression: "loving",
+          heartPulseScale: 0,
+          talkingAmount: 0,
+          gestureHint: "extendHand",
+        });
+
+        const isShyReact = elapsed - d.lastNoClickElapsed < 2.1;
+        yukuRig.updateAnimation({
+          elapsed,
+          delta,
+          yukuPos: _yukuPos,
+          yukuYaw: faceYaw(yukuX, yukuZ, boyX, boyZ),
+          walkCycle: 0,
+          speed: 0,
+          mode: isShyReact ? "shy" : "standing",
+          mountT: 0,
+          turnT: 1,
+          headYawOffset: Math.cos(elapsed * 1.1) * 0.04,
+          breezeStrength: 0.52,
+          expression: isShyReact ? "shy" : "loving",
+        });
+
+        const midX = (boyX + yukuX) * 0.5;
+        const midZ = (boyZ + yukuZ) * 0.5;
+        _camTargetPos.set(midX + 0.06, yukuY + 1.46, (midZ + 3.05) * mobileFactor);
+        _camTargetLook.set(midX, yukuY + 1.24, midZ);
+        camera.position.lerp(_camTargetPos, 1 - Math.exp(-3.8 * delta));
+        _lookCurrent.lerp(_camTargetLook, 1 - Math.exp(-4.2 * delta));
+        camera.lookAt(_lookCurrent);
+
+        _boyFocus.set(midX, yukuY + 1.25, midZ);
+        _heroFlyTarget.set(
+          midX + Math.sin(elapsed * 1.5) * 0.5,
+          yukuY + 1.82 + Math.cos(elapsed * 2.1) * 0.16,
+          midZ + 0.4,
+        );
+        gardenWorld.update(elapsed, delta, {
+          butterflyFocus: _boyFocus,
+          heroButterflyTarget: _heroFlyTarget,
+          focusX: midX,
+        });
+      }
+      // ===================================================================
+      // SCENE 9: YUKU TAKES HIS HAND -> BOTH BOARD TWO-PERSON BIKE -> CRUISE TOWARD SOCIETY
+      // ===================================================================
+      else if (d.stage === "scene9_together_ride") {
+        gardenWorld.group.visible = true;
+        luxurySociety.group.visible = true;
+        dressingRoom.group.visible = false;
+        boyRig.root.visible = true;
+        yukuRig.root.visible = true;
+        heartStageGroup.visible = false;
+        celebrationStage.group.visible = false;
+        mindPortal.group.visible = false;
+        welcomeDecorGroup.visible = false;
+        controls.enabled = false;
+
+        fog.color.copy(_fogGoldenColor);
+        fog.density = 0.011;
+        scene.background = _bgGoldenColor;
+
+        const se = d.sceneElapsed;
+        const takeHandEnd = 1.35;
+        const walkBackEnd = 2.95;
+        const mountEnd = 4.4;
+        const rideDuration = 8.6;
+        const rideEnd = mountEnd + rideDuration;
+
+        // Smooth acceleration from zero at u=0 to steady society cruising speed at u=1
+        const u = THREE.MathUtils.clamp((se - mountEnd) / rideDuration, 0, 1);
+        const ramp = 0.35;
+        const rawProgress = u <= ramp ? (u * u) / (2 * ramp) : 0.5 * ramp + (u - ramp);
+        const maxProgress = 1 - 0.5 * ramp; // 0.825
+        const rideEase = rawProgress / maxProgress;
+        const dEaseDu = (u <= ramp ? u / ramp : 1) / maxProgress;
+
+        const currentBikeX = THREE.MathUtils.lerp(
+          MEETING_BIKE_PARKED_X,
+          TOGETHER_RIDE_HANDOFF_X,
+          rideEase,
+        );
+        const bikeShiftZ = THREE.MathUtils.lerp(-0.34, 0, THREE.MathUtils.smoothstep(u, 0, 0.16));
+        const currentBikeZ = pathCenterZ(currentBikeX) + bikeShiftZ;
+        const currentBikeY = societyRoadHeightAt(currentBikeX, currentBikeZ);
+        const bikeYaw = computePathYaw(currentBikeX);
+        _bikePos.set(currentBikeX, currentBikeY, currentBikeZ);
+
+        const cosY = Math.cos(bikeYaw);
+        const sinY = Math.sin(bikeYaw);
+        const toWorld = (lx: number, lz: number): [number, number] => [
+          currentBikeX + lx * cosY + lz * sinY,
+          currentBikeZ - lx * sinY + lz * cosY,
+        ];
+
+        const [boySeatX, boySeatZ] = toWorld(TANDEM_BIKE_BOY_SEAT_X, 0);
+        const [yukuSeatX, yukuSeatZ] = toWorld(TANDEM_BIKE_YUKU_SEAT_X, 0);
+        const [boyBoardX, boyBoardZ] = toWorld(
+          TANDEM_BIKE_STAND_BESIDE_X,
+          TANDEM_BIKE_STAND_BESIDE_Z,
+        );
+        const [yukuBoardX, yukuBoardZ] = toWorld(TANDEM_BIKE_YUKU_SEAT_X + 0.06, 0.56);
+
+        const startBoyX = 35.14;
+        const startBoyZ = pathCenterZ(startBoyX) + 0.28;
+        const startYukuX = MEETING_CLEARING_X;
+        const startYukuZ = pathCenterZ(MEETING_CLEARING_X) + 0.36;
+
+        let boyX = startBoyX;
+        let boyZ = startBoyZ;
+        let boyYaw = faceYaw(startBoyX, startBoyZ, startYukuX, startYukuZ);
+        let boyMode: BoyPoseMode = "standing";
+        let boyMountT = 0;
+
+        let yukuX = startYukuX;
+        let yukuZ = startYukuZ;
+        let yukuYaw = faceYaw(startYukuX, startYukuZ, startBoyX, startBoyZ);
+        let yukuMode: YukuPoseMode = "takingHand";
+        let yukuMountT = 0;
+
+        if (se < takeHandEnd) {
+          boyMode = "standing";
+          yukuMode = "takingHand";
+        } else if (se < walkBackEnd) {
+          const wT = THREE.MathUtils.smoothstep(se, takeHandEnd, walkBackEnd);
+          boyX = THREE.MathUtils.lerp(startBoyX, boyBoardX, wT);
+          boyZ = THREE.MathUtils.lerp(startBoyZ, boyBoardZ, wT);
+          boyYaw = faceYaw(startBoyX, startBoyZ, boyBoardX, boyBoardZ);
+          boyMode = "walking";
+          d.walkCycle += delta * 7.4;
+
+          yukuX = THREE.MathUtils.lerp(startYukuX, yukuBoardX, wT);
+          yukuZ = THREE.MathUtils.lerp(startYukuZ, yukuBoardZ, wT);
+          yukuYaw = faceYaw(startYukuX, startYukuZ, yukuBoardX, yukuBoardZ);
+          yukuMode = "walking";
+          d.walkCycleYuku += delta * 7.4;
+        } else if (se < mountEnd) {
+          const mT = THREE.MathUtils.clamp((se - walkBackEnd) / (mountEnd - walkBackEnd), 0, 1);
+          const mEase = THREE.MathUtils.smoothstep(mT, 0, 1);
+          boyMountT = mT;
+          yukuMountT = mT;
+
+          boyX = THREE.MathUtils.lerp(boyBoardX, boySeatX, mEase);
+          boyZ = THREE.MathUtils.lerp(boyBoardZ, boySeatZ, mEase);
+          boyYaw = THREE.MathUtils.lerp(
+            faceYaw(startBoyX, startBoyZ, boyBoardX, boyBoardZ),
+            bikeYaw,
+            mEase,
+          );
+          boyMode = "mounting";
+
+          yukuX = THREE.MathUtils.lerp(yukuBoardX, yukuSeatX, mEase);
+          yukuZ = THREE.MathUtils.lerp(yukuBoardZ, yukuSeatZ, mEase);
+          yukuYaw = THREE.MathUtils.lerp(
+            faceYaw(startYukuX, startYukuZ, yukuBoardX, yukuBoardZ),
+            bikeYaw,
+            mEase,
+          );
+          yukuMode = "mounting";
+
+          if (!d.togetherBellPlayed && mT > 0.4) {
+            d.togetherBellPlayed = true;
+            audioEngineRef.current?.playBikeBell();
+          }
+        } else {
+          boyX = boySeatX;
+          boyZ = boySeatZ;
+          boyYaw = bikeYaw;
+          boyMode = "riding";
+
+          yukuX = yukuSeatX;
+          yukuZ = yukuSeatZ;
+          yukuYaw = bikeYaw;
+          yukuMode = "ridingPassenger";
+        }
+
+        _boyPos.set(boyX, societyRoadHeightAt(boyX, boyZ), boyZ);
+        _yukuPos.set(yukuX, societyRoadHeightAt(yukuX, yukuZ), yukuZ);
+
+        const rideSpeed =
+          se >= mountEnd
+            ? ((TOGETHER_RIDE_HANDOFF_X - MEETING_BIKE_PARKED_X) * dEaseDu) / rideDuration
+            : 0;
+        const crankEstimate = se >= mountEnd ? -rideEase * 22 : 0;
+
+        boyRig.updateAnimation({
+          elapsed,
+          delta,
+          bikePos: _bikePos,
+          bikeYaw,
+          boyPos: _boyPos,
+          boyYaw,
+          walkCycle: d.walkCycle,
+          speed:
+            se >= mountEnd
+              ? Math.max(0, rideSpeed)
+              : se >= takeHandEnd && se < walkBackEnd
+                ? 1.45
+                : 0,
+          mode: boyMode,
+          mountT: boyMountT,
+          dismountT: 0,
+          turnT: se < takeHandEnd ? 1 : 0,
+          breezeStrength: 0.72 + Math.min(1, rideSpeed * 0.28),
+          expression: "loving",
+          heartPulseScale: 0,
+          talkingAmount: 0,
+          gestureHint: se < takeHandEnd ? "extendHand" : "idle",
+        });
+
+        yukuRig.updateAnimation({
+          elapsed,
+          delta,
+          yukuPos: _yukuPos,
+          yukuYaw,
+          walkCycle: d.walkCycleYuku,
+          speed:
+            se >= mountEnd
+              ? Math.max(0, rideSpeed)
+              : se >= takeHandEnd && se < walkBackEnd
+                ? 1.45
+                : 0,
+          mode: yukuMode,
+          mountT: yukuMountT,
+          turnT: se < takeHandEnd ? 1 : 0,
+          headYawOffset: se >= mountEnd ? Math.sin(elapsed * 0.9) * 0.08 : 0,
+          breezeStrength: 0.78 + Math.min(1, rideSpeed * 0.32),
+          expression: se < takeHandEnd ? "excited" : "loving",
+          crankRot: crankEstimate,
+        });
+
+        // Smooth camera tracking bridging straight into Society Gatehouse ahead
+        if (se < mountEnd) {
+          _camTargetPos.set(
+            currentBikeX + 0.65,
+            currentBikeY + 1.72,
+            (currentBikeZ + 4.65) * mobileFactor,
+          );
+          _camTargetLook.set(currentBikeX + 0.15, currentBikeY + 1.18, currentBikeZ);
+        } else if (se < mountEnd + 4.2) {
+          _camTargetPos.set(
+            currentBikeX - 0.15,
+            currentBikeY + 1.56,
+            (currentBikeZ + 4.35) * mobileFactor,
+          );
+          _camTargetLook.set(currentBikeX - 0.25, currentBikeY + 1.16, currentBikeZ);
+        } else {
+          _camTargetPos.set(
+            currentBikeX + 3.85 * mobileFactor,
+            currentBikeY + 1.88,
+            currentBikeZ + 2.25,
+          );
+          _camTargetLook.set(currentBikeX - 0.15, currentBikeY + 1.24, currentBikeZ);
+        }
+
+        camera.position.lerp(_camTargetPos, 1 - Math.exp(-3.6 * delta));
+        _lookCurrent.lerp(_camTargetLook, 1 - Math.exp(-4.0 * delta));
+        camera.lookAt(_lookCurrent);
+
+        _boyFocus.set(currentBikeX, currentBikeY + 1.15, currentBikeZ);
+        _heroFlyTarget.set(
+          currentBikeX + 1.45,
+          currentBikeY + 1.72 + Math.sin(elapsed * 3.8) * 0.25,
+          currentBikeZ + 1.05,
+        );
+        gardenWorld.update(elapsed, delta, {
+          butterflyFocus: _boyFocus,
+          heroButterflyTarget: _heroFlyTarget,
+          focusX: currentBikeX,
+        });
+        luxurySociety.update(elapsed, delta);
+
+        if (se >= rideEnd && !d.togetherHandoffTriggered) {
+          d.togetherHandoffTriggered = true;
+          d.stage = "scene10_society_ride";
+          d.sceneElapsed = 0;
+          setStage("scene10_society_ride");
+        }
+      }
+      // ===================================================================
+      // SCENE 10: LUXURY RESIDENTIAL SOCIETY RIDE (3 DISTINCT HOUSES + FOUNTAIN + DREAM HOME APPROACH)
+      // ===================================================================
+      else if (d.stage === "scene10_society_ride") {
+        gardenWorld.group.visible = true;
+        luxurySociety.group.visible = true;
+        dressingRoom.group.visible = false;
+        boyRig.root.visible = true;
+        yukuRig.root.visible = true;
+        heartStageGroup.visible = false;
+        celebrationStage.group.visible = false;
+        mindPortal.group.visible = false;
+        welcomeDecorGroup.visible = false;
+        controls.enabled = false;
+
+        fog.color.copy(_fogGoldenColor);
+        fog.density = 0.0082;
+        scene.background = _bgGoldenColor;
+
+        const se = d.sceneElapsed;
+        const totalSocietyDuration = 24.5;
+        const u = THREE.MathUtils.clamp(se / totalSocietyDuration, 0, 1);
+
+        // Smooth handoff at u=0 (speed ~ 2.4 m/s) tapering smoothly near Dream Home courtyard at u=1
+        const decelStart = 0.82;
+        const rawP =
+          u <= decelStart
+            ? u
+            : decelStart +
+              (u - decelStart) -
+              ((u - decelStart) * (u - decelStart)) / (2 * (1 - decelStart));
+        const maxP = decelStart + 0.5 * (1 - decelStart); // 0.91
+        const rideEase = rawP / maxP;
+        const dEaseDu = (u <= decelStart ? 1 : 1 - (u - decelStart) / (1 - decelStart)) / maxP;
+
+        const currentBikeX = THREE.MathUtils.lerp(
+          TOGETHER_RIDE_HANDOFF_X,
+          SOCIETY_RIDE_END_X,
+          rideEase,
+        );
+        lastSocietyBikeX = currentBikeX;
+        const currentBikeZ = societyRoadZ(currentBikeX);
+        const currentBikeY = societyRoadHeightAt(currentBikeX, currentBikeZ);
+        const bikeYaw = computeSocietyYaw(currentBikeX);
+        _bikePos.set(currentBikeX, currentBikeY, currentBikeZ);
+
+        const cosY = Math.cos(bikeYaw);
+        const sinY = Math.sin(bikeYaw);
+        const [boySeatX, boySeatZ] = [
+          currentBikeX + TANDEM_BIKE_BOY_SEAT_X * cosY,
+          currentBikeZ - TANDEM_BIKE_BOY_SEAT_X * sinY,
+        ];
+        const [yukuSeatX, yukuSeatZ] = [
+          currentBikeX + TANDEM_BIKE_YUKU_SEAT_X * cosY,
+          currentBikeZ - TANDEM_BIKE_YUKU_SEAT_X * sinY,
+        ];
+
+        _boyPos.set(boySeatX, currentBikeY, boySeatZ);
+        _yukuPos.set(yukuSeatX, currentBikeY, yukuSeatZ);
+
+        const rideSpeed =
+          ((SOCIETY_RIDE_END_X - TOGETHER_RIDE_HANDOFF_X) * dEaseDu) / totalSocietyDuration;
+        const crankEstimate = -rideEase * 72;
+
+        boyRig.updateAnimation({
+          elapsed,
+          delta,
+          bikePos: _bikePos,
+          bikeYaw,
+          boyPos: _boyPos,
+          boyYaw: bikeYaw,
+          walkCycle: d.walkCycle,
+          speed: Math.max(0.2, rideSpeed),
+          mode: "riding",
+          mountT: 1,
+          dismountT: 0,
+          turnT: 0,
+          headYawOffset: Math.sin(elapsed * 0.85) * 0.12,
+          breezeStrength: 0.95,
+          expression: "happy",
+          heartPulseScale: 0,
+          talkingAmount: 0,
+          gestureHint: "idle",
+        });
+
+        yukuRig.updateAnimation({
+          elapsed,
+          delta,
+          yukuPos: _yukuPos,
+          yukuYaw: bikeYaw,
+          walkCycle: d.walkCycleYuku,
+          speed: Math.max(0.2, rideSpeed),
+          mode: "ridingPassenger",
+          mountT: 1,
+          turnT: 0,
+          headYawOffset: Math.cos(elapsed * 0.95) * 0.16,
+          breezeStrength: 1.05,
+          expression: "excited",
+          crankRot: crankEstimate,
+        });
+
+        // Cinematic Camera Tour Framing Gate -> House 1 (Modern Villa) -> House 2 (Royal Mansion) -> Fountain -> House 3 (Designer) -> Couple's Dream Home
+        if (se < 4.4) {
+          // Passing through Grand Society Entrance Gate
+          _camTargetPos.set(
+            currentBikeX + 4.35 * mobileFactor,
+            currentBikeY + 2.1,
+            currentBikeZ + 2.4,
+          );
+          _camTargetLook.set(
+            Math.max(SOCIETY_GATE_X - 0.5, currentBikeX - 0.3),
+            currentBikeY + 1.5,
+            currentBikeZ,
+          );
+        } else if (se < 10.4) {
+          // Framing House 1: Modern Luxury Architectural Villa & Infinity Pool
+          _camTargetPos.set(
+            currentBikeX + 0.5,
+            currentBikeY + 2.15,
+            currentBikeZ + 6.4 * mobileFactor,
+          );
+          _camTargetLook.set(currentBikeX + 1.1, currentBikeY + 2.1, currentBikeZ - 4.2);
+        } else if (se < 13.8) {
+          // Sweeping to frame House 2: Royal Heritage Mansion across the boulevard
+          _camTargetPos.set(
+            currentBikeX - 1.2,
+            currentBikeY + 2.35,
+            currentBikeZ - 5.9 * mobileFactor,
+          );
+          _camTargetLook.set(currentBikeX + 1.8, currentBikeY + 2.3, currentBikeZ + 4.8);
+        } else if (se < 17.2) {
+          // Sweeping across Central Tiered Marble Water Fountain Plaza
+          _camTargetPos.set(
+            currentBikeX + 2.6,
+            currentBikeY + 2.25,
+            currentBikeZ + 5.2 * mobileFactor,
+          );
+          _camTargetLook.set(
+            THREE.MathUtils.lerp(currentBikeX, FOUNTAIN_PLAZA_X, 0.55),
+            currentBikeY + 1.65,
+            -3.0,
+          );
+        } else if (se < 20.6) {
+          // Framing House 3: Contemporary Designer Cedar-Slate Residence & Pergola
+          _camTargetPos.set(
+            currentBikeX + 1.6,
+            currentBikeY + 2.15,
+            currentBikeZ + 6.0 * mobileFactor,
+          );
+          _camTargetLook.set(currentBikeX + 1.4, currentBikeY + 2.2, currentBikeZ - 4.4);
+        } else {
+          // Over-shoulder grand reveal down the boulevard toward Their Unique Dream Home!
+          _camTargetPos.set(
+            currentBikeX - 4.45 * mobileFactor,
+            currentBikeY + 2.38,
+            currentBikeZ + 1.45,
+          );
+          _camTargetLook.set(DREAM_HOME_X - 2.5, 2.5, societyRoadZ(DREAM_HOME_PARK_X));
+        }
+
+        camera.position.lerp(_camTargetPos, 1 - Math.exp(-3.1 * delta));
+        _lookCurrent.lerp(_camTargetLook, 1 - Math.exp(-3.4 * delta));
+        camera.lookAt(_lookCurrent);
+
+        _boyFocus.set(currentBikeX, currentBikeY + 1.15, currentBikeZ);
+        _heroFlyTarget.set(
+          currentBikeX + 1.5,
+          currentBikeY + 1.72 + Math.sin(elapsed * 3.6) * 0.22,
+          currentBikeZ + 1.05,
+        );
+        gardenWorld.update(elapsed, delta, {
+          butterflyFocus: _boyFocus,
+          heroButterflyTarget: _heroFlyTarget,
+          focusX: currentBikeX,
+        });
+        luxurySociety.update(elapsed, delta);
+
+        if (se >= totalSocietyDuration && !d.societyEndTriggered) {
+          d.societyEndTriggered = true;
+          d.stage = "scene11_arrive_home";
+          d.sceneElapsed = 0;
+          setStage("scene11_arrive_home");
+        }
+      }
+      // ===================================================================
+      // SCENE 11: ARRIVE AT UNIQUE DREAM HOUSE -> STOP -> BOTH DISMOUNT -> WALK TO ENTRANCE
+      // ===================================================================
+      else if (d.stage === "scene11_arrive_home") {
+        gardenWorld.group.visible = true;
+        luxurySociety.group.visible = true;
+        dressingRoom.group.visible = false;
+        boyRig.root.visible = true;
+        yukuRig.root.visible = true;
+        heartStageGroup.visible = false;
+        celebrationStage.group.visible = false;
+        mindPortal.group.visible = false;
+        welcomeDecorGroup.visible = false;
+        controls.enabled = false;
+
+        fog.color.copy(_fogGoldenColor);
+        fog.density = 0.008;
+        scene.background = _bgGoldenColor;
+
+        const se = d.sceneElapsed;
+        const parkEnd = 1.6;
+        const dismountEnd = 3.2;
+        const walkDoorEnd = 5.4;
+        const endTransition = 7.9;
+
+        const parkT = THREE.MathUtils.clamp(se / parkEnd, 0, 1);
+        const parkEase = 1 - Math.pow(1 - parkT, 3);
+        const currentBikeX = THREE.MathUtils.lerp(SOCIETY_RIDE_END_X, DREAM_HOME_PARK_X, parkEase);
+        const courtyardZ = societyRoadZ(DREAM_HOME_PARK_X);
+        const currentBikeZ = THREE.MathUtils.lerp(
+          societyRoadZ(SOCIETY_RIDE_END_X),
+          courtyardZ - 0.55,
+          parkEase,
+        );
+        const currentBikeY = 0.066;
+        const bikeYaw = 0; // Bike parked straight along courtyard facing Dream House (+X)
+        _bikePos.set(currentBikeX, currentBikeY, currentBikeZ);
+
+        const [boySeatX, boySeatZ] = [currentBikeX + TANDEM_BIKE_BOY_SEAT_X, currentBikeZ];
+        const [yukuSeatX, yukuSeatZ] = [currentBikeX + TANDEM_BIKE_YUKU_SEAT_X, currentBikeZ];
+        const [boyStandX, boyStandZ] = [currentBikeX + 0.15, currentBikeZ + 0.62];
+        const [yukuStandX, yukuStandZ] = [currentBikeX - 0.55, currentBikeZ + 0.62];
+
+        const doorBoyX = DREAM_HOME_X - 5.1;
+        const doorBoyZ = courtyardZ - 0.36;
+        const doorYukuX = DREAM_HOME_X - 5.2;
+        const doorYukuZ = courtyardZ + 0.36;
+
+        let boyX = boySeatX;
+        let boyZ = boySeatZ;
+        let boyYaw = bikeYaw;
+        let boyMode: BoyPoseMode = "riding";
+        let boyDismountT = 0;
+
+        let yukuX = yukuSeatX;
+        let yukuZ = yukuSeatZ;
+        let yukuYaw = bikeYaw;
+        let yukuMode: YukuPoseMode = "ridingPassenger";
+        let yukuDismountT = 0;
+
+        let bikeSpeed = 0;
+
+        if (se < parkEnd) {
+          bikeSpeed =
+            ((DREAM_HOME_PARK_X - SOCIETY_RIDE_END_X) * 3 * (1 - parkT) * (1 - parkT)) / parkEnd;
+          if (!d.arriveBellPlayed && parkT > 0.72) {
+            d.arriveBellPlayed = true;
+            audioEngineRef.current?.playBikeBell();
+          }
+        } else if (se < dismountEnd) {
+          const dtProg = THREE.MathUtils.clamp((se - parkEnd) / (dismountEnd - parkEnd), 0, 1);
+          const dEase = THREE.MathUtils.smoothstep(dtProg, 0, 1);
+          boyDismountT = dtProg;
+          yukuDismountT = dtProg;
+          boyMode = "dismounting";
+          yukuMode = "dismounting";
+
+          boyX = THREE.MathUtils.lerp(boySeatX, boyStandX, dEase);
+          boyZ = THREE.MathUtils.lerp(boySeatZ, boyStandZ, dEase);
+          boyYaw = THREE.MathUtils.lerp(bikeYaw, 0.25, dEase);
+
+          yukuX = THREE.MathUtils.lerp(yukuSeatX, yukuStandX, dEase);
+          yukuZ = THREE.MathUtils.lerp(yukuSeatZ, yukuStandZ, dEase);
+          yukuYaw = THREE.MathUtils.lerp(bikeYaw, 0.15, dEase);
+        } else if (se < walkDoorEnd) {
+          const wT = THREE.MathUtils.smoothstep(se, dismountEnd, walkDoorEnd);
+          boyX = THREE.MathUtils.lerp(boyStandX, doorBoyX, wT);
+          boyZ = THREE.MathUtils.lerp(boyStandZ, doorBoyZ, wT);
+          boyYaw = faceYaw(boyStandX, boyStandZ, doorBoyX, doorBoyZ);
+          boyMode = "walking";
+          d.walkCycle += delta * 7.2;
+
+          yukuX = THREE.MathUtils.lerp(yukuStandX, doorYukuX, wT);
+          yukuZ = THREE.MathUtils.lerp(yukuStandZ, doorYukuZ, wT);
+          yukuYaw = faceYaw(yukuStandX, yukuStandZ, doorYukuX, doorYukuZ);
+          yukuMode = "walking";
+          d.walkCycleYuku += delta * 7.2;
+        } else {
+          boyX = doorBoyX;
+          boyZ = doorBoyZ;
+          boyYaw = faceYaw(doorBoyX, doorBoyZ, doorYukuX + 0.6, doorYukuZ);
+          boyMode = "standing";
+
+          yukuX = doorYukuX;
+          yukuZ = doorYukuZ;
+          yukuYaw = faceYaw(doorYukuX, doorYukuZ, doorBoyX + 0.6, doorBoyZ);
+          yukuMode = se < walkDoorEnd + 1.1 ? "waving" : "standing";
+        }
+
+        _boyPos.set(boyX, currentBikeY, boyZ);
+        _yukuPos.set(yukuX, currentBikeY, yukuZ);
+
+        boyRig.updateAnimation({
+          elapsed,
+          delta,
+          bikePos: _bikePos,
+          bikeYaw,
+          boyPos: _boyPos,
+          boyYaw,
+          walkCycle: d.walkCycle,
+          speed:
+            se < parkEnd
+              ? Math.max(0, bikeSpeed)
+              : se >= dismountEnd && se < walkDoorEnd
+                ? 1.45
+                : 0,
+          mode: boyMode,
+          mountT: 0,
+          dismountT: boyDismountT,
+          turnT: se >= walkDoorEnd ? 1 : 0,
+          breezeStrength: 0.45,
+          expression: se >= walkDoorEnd ? "excited" : "loving",
+          heartPulseScale: 0,
+          talkingAmount: 0,
+          gestureHint: se >= walkDoorEnd ? "yay" : "idle",
+        });
+
+        yukuRig.updateAnimation({
+          elapsed,
+          delta,
+          yukuPos: _yukuPos,
+          yukuYaw,
+          walkCycle: d.walkCycleYuku,
+          speed:
+            se < parkEnd
+              ? Math.max(0, bikeSpeed)
+              : se >= dismountEnd && se < walkDoorEnd
+                ? 1.45
+                : 0,
+          mode: yukuMode,
+          mountT: 0,
+          dismountT: yukuDismountT,
+          turnT: se >= walkDoorEnd ? 1 : 0,
+          breezeStrength: 0.48,
+          expression: se >= walkDoorEnd ? "excited" : "happy",
+        });
+
+        // Cinematic framing showcasing Couple + Parked Bike + Full Unique Dream House
+        _camTargetPos.set(
+          THREE.MathUtils.lerp(106.8, 110.2, THREE.MathUtils.smoothstep(se, 0, 5.5)),
+          2.25,
+          courtyardZ + 5.2 * mobileFactor,
+        );
+        _camTargetLook.set(DREAM_HOME_X - 3.6, 2.35, courtyardZ);
+        camera.position.lerp(_camTargetPos, 1 - Math.exp(-3.0 * delta));
+        _lookCurrent.lerp(_camTargetLook, 1 - Math.exp(-3.4 * delta));
+        camera.lookAt(_lookCurrent);
+
+        _boyFocus.set(boyX, 1.3, boyZ);
+        _heroFlyTarget.set(
+          (boyX + yukuX) * 0.5 + 0.6,
+          2.1 + Math.sin(elapsed * 2.4) * 0.2,
+          (boyZ + yukuZ) * 0.5 + 0.4,
+        );
+        gardenWorld.update(elapsed, delta, {
+          butterflyFocus: _boyFocus,
+          heroButterflyTarget: _heroFlyTarget,
+          focusX: DREAM_HOME_PARK_X,
+        });
+        luxurySociety.update(elapsed, delta);
+
+        // Warm pink-gold light wash before entering the Luxury 3D Dressing Room
+        if (se >= 7.0) {
+          const wash = THREE.MathUtils.smoothstep(se, 7.0, endTransition);
+          d.washIntensity = wash;
+          setLightWashOpacity(wash);
+        }
+
+        if (se >= endTransition && !d.arriveDoneTriggered) {
+          d.arriveDoneTriggered = true;
+          d.stage = "scene12_outfit_selection";
+          d.sceneElapsed = 0;
+          setStage("scene12_outfit_selection");
+        }
+      }
+      // ===================================================================
+      // SCENE 12: LUXURY 3D DRESSING ROOM (YUKU IN CENTER + BOY IN BLACK SUIT)
+      // ===================================================================
+      else if (d.stage === "scene12_outfit_selection" || d.stage === "story_end") {
+        gardenWorld.group.visible = false;
+        luxurySociety.group.visible = false;
+        dressingRoom.group.visible = true;
+        boyRig.root.visible = true;
+        boyRig.bicycleGroup.visible = false;
+        yukuRig.root.visible = true;
+        heartStageGroup.visible = false;
+        celebrationStage.group.visible = false;
+        mindPortal.group.visible = false;
+        welcomeDecorGroup.visible = false;
+        controls.enabled = false;
+
+        // Automatically dress Boy in his sharp formal black suit (NO outfit selector for Boy!)
+        boyRig.setOutfit("blackSuit");
+
+        if (d.pendingYukuDress) {
+          yukuRig.setDress(d.pendingYukuDress, true);
+          d.pendingYukuDress = null;
+        }
+
+        if (d.washIntensity > 0.005) {
+          d.washIntensity = Math.max(0, d.washIntensity - delta * 1.35);
+          setLightWashOpacity(d.washIntensity);
+        } else if (d.washIntensity !== 0) {
+          d.washIntensity = 0;
+          setLightWashOpacity(0);
+        }
+
+        fog.color.copy(_fogDressingColor);
+        fog.density = 0.042;
+        scene.background = _bgDressingColor;
+
+        // Yuku stands front-and-center on the illuminated champagne-gold dais facing camera
+        _yukuPos.set(0, DRESSING_DAIS_Y, 0.25);
+        const recentDressChange = elapsed - d.lastDressChangeElapsed < 1.6;
+        yukuRig.updateAnimation({
+          elapsed,
+          delta,
+          yukuPos: _yukuPos,
+          yukuYaw: -Math.PI / 2,
+          walkCycle: 0,
+          speed: 0,
+          mode: recentDressChange ? "waving" : "standing",
+          mountT: 0,
+          turnT: 1,
+          headYawOffset: Math.sin(elapsed * 0.9) * 0.06,
+          breezeStrength: 0.25,
+          expression: recentDressChange ? "excited" : "loving",
+        });
+
+        // Boy in Black Suit stands admiringly beside & slightly behind Yuku
+        _boyPos.set(1.12, 0, -0.32);
+        _bikePos.set(1.12, 0, -0.32);
+        boyRig.updateAnimation({
+          elapsed,
+          delta,
+          bikePos: _bikePos,
+          bikeYaw: 0,
+          boyPos: _boyPos,
+          boyYaw: faceYaw(1.12, -0.32, 0.22, 0.72),
+          walkCycle: 0,
+          speed: 0,
+          mode: "standing",
+          mountT: 0,
+          dismountT: 1,
+          turnT: 1,
+          headYawOffset: Math.sin(elapsed * 0.75) * 0.05,
+          breezeStrength: 0.18,
+          expression: recentDressChange ? "excited" : "loving",
+          heartPulseScale: 0,
+          talkingAmount: 0,
+          gestureHint: recentDressChange ? "yay" : "idle",
+        });
+
+        dressingRoom.update(elapsed, delta);
+
+        // Soft gentle couture showcase drift framing Yuku cleanly above the bottom wardrobe cards
+        const driftX = Math.sin(elapsed * 0.35) * 0.14;
+        _camTargetPos.set(
+          0.12 + driftX,
+          isMobileViewport ? 1.44 : 1.38,
+          isMobileViewport ? 5.25 : 4.25,
+        );
+        _camTargetLook.set(0.08, isMobileViewport ? 0.78 : 0.86, 0.05);
+        camera.position.lerp(_camTargetPos, 1 - Math.exp(-3.4 * delta));
+        _lookCurrent.lerp(_camTargetLook, 1 - Math.exp(-3.8 * delta));
+        camera.lookAt(_lookCurrent);
       }
 
       renderer.render(scene, camera);
@@ -1882,7 +3243,10 @@ export function RomanticStoryExperience() {
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
 
       gardenWorld.dispose();
+      luxurySociety.dispose();
+      dressingRoom.dispose();
       boyRig.dispose();
+      yukuRig.dispose();
       photoHeart.dispose();
       mindPortal.dispose();
       celebrationStage.dispose();
@@ -1956,7 +3320,7 @@ export function RomanticStoryExperience() {
         />
       ) : null}
 
-      {/* SCENE 3, SCENE 4 (MIND SURPRISE) & SCENE 6 INTERACTIVE STORY HUD */}
+      {/* SILENT ANIMATED DIALOGUE HUD (Scenes 3, 4, 6, 7, 8, 9, 10 & 11) */}
       {stage === "scene3_question" ||
       stage === "scene3_yes_input" ||
       stage === "scene3_yes_reply" ||
@@ -1965,14 +3329,21 @@ export function RomanticStoryExperience() {
       stage === "scene4_mind_yes_input" ||
       stage === "scene4_mind_yes_reply" ||
       stage === "scene4_mind_no_reply" ||
-      stage === "scene6_departure" ? (
+      stage === "scene6_departure" ||
+      (stage === "scene7_meeting" && meetingBubbleVisible) ||
+      stage === "scene8_ask_yuku" ||
+      (stage === "scene9_together_ride" && togetherBubbleVisible) ||
+      ((stage === "scene10_society_ride" || stage === "scene11_arrive_home") &&
+        societyBubbleText !== null) ? (
         <div className="cinema-story-hud">
           <div className="cinema-bubble" role="status" aria-live="polite">
             {stage === "scene3_question" ? (
               <>
-                <p className="cinema-bubble__lead">Hey Yuku...</p>
+                <p key="s3q-lead" className="cinema-bubble__lead">
+                  Hey Yuku...
+                </p>
                 {questionStep === 2 ? (
-                  <p className="cinema-bubble__follow">
+                  <p key="s3q-follow" className="cinema-bubble__follow">
                     Do you know what&apos;s inside my heart? ❤️
                   </p>
                 ) : null}
@@ -1980,7 +3351,7 @@ export function RomanticStoryExperience() {
             ) : null}
 
             {stage === "scene3_yes_input" ? (
-              <p className="cinema-bubble__lead">
+              <p key="s3yi-lead" className="cinema-bubble__lead">
                 Oh really? Then tell me... what do you think is inside my heart?
               </p>
             ) : null}
@@ -1988,14 +3359,16 @@ export function RomanticStoryExperience() {
             {stage === "scene3_yes_reply" ? (
               isCorrectNameGuess ? (
                 <>
-                  <p className="cinema-bubble__lead">WOOOOW! You know me so well!</p>
-                  <p className="cinema-bubble__follow">
+                  <p key="s3yr-ok-lead" className="cinema-bubble__lead">
+                    WOOOOW! You know me so well!
+                  </p>
+                  <p key="s3yr-ok-follow" className="cinema-bubble__follow">
                     You&apos;re absolutely right! Who else could possibly be inside my heart, if not
                     you? ❤️
                   </p>
                 </>
               ) : (
-                <p className="cinema-bubble__lead">
+                <p key="s3yr-alt-lead" className="cinema-bubble__lead">
                   Aww, sweet guess! Come closer and see who&apos;s actually in my heart... ❤️
                 </p>
               )
@@ -2003,64 +3376,113 @@ export function RomanticStoryExperience() {
 
             {stage === "scene3_no_reply" ? (
               noSpeechStep === 1 ? (
-                <p className="cinema-bubble__lead">
+                <p key="s3nr-1" className="cinema-bubble__lead">
                   Haha! No worries! It&apos;s okay... let me show you!
                 </p>
               ) : (
-                <p className="cinema-bubble__lead">
+                <p key="s3nr-2" className="cinema-bubble__lead">
                   Look! There&apos;s something very special in here! ❤️
                 </p>
               )
             ) : null}
 
             {stage === "scene4_mind_question" ? (
-              <>
-                <p className="cinema-bubble__lead">{mindSurpriseCopy.lead}</p>
-                {mindQuestionStep === 2 ? (
-                  <p className="cinema-bubble__follow">{mindSurpriseCopy.question}</p>
-                ) : null}
-              </>
+              <p key="s4q-lead" className="cinema-bubble__lead">
+                {mindSurpriseCopy.question}
+              </p>
             ) : null}
 
             {stage === "scene4_mind_yes_input" ? (
-              <p className="cinema-bubble__lead">{mindSurpriseCopy.yesPrompt}</p>
+              <p key="s4yi-lead" className="cinema-bubble__lead">
+                {mindSurpriseCopy.yesPrompt}
+              </p>
             ) : null}
 
             {stage === "scene4_mind_yes_reply" ? (
               isMindYukuGuess ? (
                 <>
-                  <p className="cinema-bubble__lead">{mindSurpriseCopy.yesCorrectTitle}</p>
-                  <p className="cinema-bubble__follow">{mindSurpriseCopy.yesCorrectLine1}</p>
-                  <p className="cinema-bubble__detail">{mindSurpriseCopy.yesCorrectLine2}</p>
+                  <p key="s4yr-ok-lead" className="cinema-bubble__lead">
+                    {mindSurpriseCopy.yesCorrectTitle}
+                  </p>
+                  <p key="s4yr-ok-follow" className="cinema-bubble__follow">
+                    {mindSurpriseCopy.yesCorrectLine1}
+                  </p>
                 </>
               ) : (
                 <>
-                  <p className="cinema-bubble__lead">{mindSurpriseCopy.yesOtherLine1}</p>
-                  <p className="cinema-bubble__follow">{mindSurpriseCopy.yesOtherLine2}</p>
+                  <p key="s4yr-alt-lead" className="cinema-bubble__lead">
+                    {mindSurpriseCopy.yesOtherLine1}
+                  </p>
+                  <p key="s4yr-alt-follow" className="cinema-bubble__follow">
+                    {mindSurpriseCopy.yesOtherLine2}
+                  </p>
                 </>
               )
             ) : null}
 
             {stage === "scene4_mind_no_reply" ? (
               mindNoStep === 1 ? (
-                <p className="cinema-bubble__lead">{mindSurpriseCopy.noLine1}</p>
+                <p key="s4nr-1" className="cinema-bubble__lead">
+                  {mindSurpriseCopy.noLine1}
+                </p>
               ) : (
                 <>
-                  <p className="cinema-bubble__lead">{mindSurpriseCopy.noLine1}</p>
-                  <p className="cinema-bubble__follow">{mindSurpriseCopy.noLine2}</p>
+                  <p key="s4nr-1b" className="cinema-bubble__lead">
+                    {mindSurpriseCopy.noLine1}
+                  </p>
+                  <p key="s4nr-2" className="cinema-bubble__follow">
+                    {mindSurpriseCopy.noLine2}
+                  </p>
                 </>
               )
             ) : null}
 
             {stage === "scene6_departure" ? (
               departureSpeechStep === 1 ? (
-                <p className="cinema-bubble__lead">Well... enough surprises for now!</p>
+                <p key="s6-1" className="cinema-bubble__lead">
+                  Well... enough surprises for now!
+                </p>
               ) : (
                 <>
-                  <p className="cinema-bubble__lead">Well... enough surprises for now!</p>
-                  <p className="cinema-bubble__follow">Chalo, ab tumse milne chalte hain! ❤️</p>
+                  <p key="s6-1b" className="cinema-bubble__lead">
+                    Well... enough surprises for now!
+                  </p>
+                  <p key="s6-2" className="cinema-bubble__follow">
+                    {birthdayRevealCopy.finalLine}
+                  </p>
                 </>
               )
+            ) : null}
+
+            {stage === "scene7_meeting" && meetingBubbleVisible ? (
+              meetingSpeechStep === 1 ? (
+                <p key="s7-1" className="cinema-bubble__lead">
+                  {meetingSceneCopy.foundLine}
+                </p>
+              ) : (
+                <p key="s7-2" className="cinema-bubble__lead">
+                  {meetingSceneCopy.celebrateLine}
+                </p>
+              )
+            ) : null}
+
+            {stage === "scene8_ask_yuku" ? (
+              <p key="s8-ask" className="cinema-bubble__lead">
+                {meetingSceneCopy.comeWithMeQuestion}
+              </p>
+            ) : null}
+
+            {stage === "scene9_together_ride" && togetherBubbleVisible ? (
+              <p key="s9-go" className="cinema-bubble__lead">
+                {meetingSceneCopy.togetherRideLine}
+              </p>
+            ) : null}
+
+            {(stage === "scene10_society_ride" || stage === "scene11_arrive_home") &&
+            societyBubbleText ? (
+              <p key={societyBubbleText} className="cinema-bubble__lead">
+                {societyBubbleText}
+              </p>
             ) : null}
           </div>
 
@@ -2147,6 +3569,30 @@ export function RomanticStoryExperience() {
               </Button>
             </form>
           ) : null}
+
+          {stage === "scene8_ask_yuku" && askButtonsVisible ? (
+            <div className="cinema-choice-row cinema-choice-row--proposal">
+              <button
+                type="button"
+                className={`cinema-3d-btn cinema-3d-btn--yes proposal-yes-btn proposal-yes-btn--step-${askNoCount}`}
+                onMouseEnter={() => audioEngineRef.current?.playHoverChime()}
+                onClick={handleAskYukuYes}
+              >
+                YES ❤️
+              </button>
+              <button
+                type="button"
+                className={`cinema-3d-btn cinema-3d-btn--no proposal-no-btn proposal-no-btn--step-${askNoCount}`}
+                disabled={askNoCount >= MAX_ASK_NO_CLICKS}
+                tabIndex={askNoCount >= MAX_ASK_NO_CLICKS ? -1 : 0}
+                aria-hidden={askNoCount >= MAX_ASK_NO_CLICKS}
+                onMouseEnter={() => audioEngineRef.current?.playHoverChime()}
+                onClick={handleAskYukuNo}
+              >
+                NO 🙈
+              </button>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -2177,45 +3623,125 @@ export function RomanticStoryExperience() {
         </div>
       ) : null}
 
-      {/* SECTION 8 (SCENE 5): BIRTHDAY MIND REVEAL STAGE (FADES IN TOGETHER 5s AFTER FULL REVEAL) */}
+      {/* SECTION 8 (SCENE 5): BIRTHDAY MIND REVEAL STAGE (5s DELAY -> MESSAGE -> 5s DELAY -> FINAL LINE -> AUTO DEPARTURE) */}
       {stage === "scene5_celebration" && celebrationReady ? (
         <div className="cinema-celebration-overlay">
           <div className="cinema-celebration-card">
-            <span className="cinema-celebration-kicker">
-              <Sparkles size={14} /> What&apos;s In My Mind Today
-            </span>
+            <span className="cinema-celebration-kicker">Inside My Mind · For You</span>
             <h1 className="cinema-celebration-title">{birthdayRevealCopy.heading}</h1>
             <div className="cinema-celebration-lines">
               {birthdayRevealCopy.lines.map((line, i) => (
-                <p key={i} className="cinema-celebration-subtitle">
+                <p
+                  key={i}
+                  className="cinema-celebration-subtitle"
+                  style={{ animationDelay: `${0.18 * (i + 1)}s` }}
+                >
                   {line}
                 </p>
               ))}
             </div>
-            <button
-              type="button"
-              className="cinema-continue-btn cinema-continue-btn--fade-in"
-              onMouseEnter={() => audioEngineRef.current?.playHoverChime()}
-              onClick={handleContinueFromCelebration}
-            >
-              CONTINUE ❤️
-            </button>
+            {celebrationFinalReady ? (
+              <p className="cinema-celebration-final-line">{birthdayRevealCopy.finalLine}</p>
+            ) : null}
           </div>
         </div>
       ) : null}
 
-      {/* SECTION 9 (SCENE 6 END TRANSITION OVERLAY) */}
-      {(stage === "scene6_departure" || stage === "story_end") && endFadeOpacity > 0.01 ? (
+      {/* SCENE 12: LUXURY 3D BIRTHDAY WARDROBE (YUKU ONLY - BOY IS FIXED IN BLACK SUIT) */}
+      {stage === "scene12_outfit_selection" ? (
+        <div className="wardrobe-hud">
+          <div className="wardrobe-header">
+            <h2 className="wardrobe-title">{societyJourneyCopy.wardrobeTitle}</h2>
+            <p className="wardrobe-subtitle">{societyJourneyCopy.wardrobeSubtitle}</p>
+          </div>
+
+          <div className="wardrobe-dock">
+            <div
+              className="wardrobe-cards"
+              role="radiogroup"
+              aria-label="Choose Yuku's Birthday Dress"
+            >
+              {yukuDressOptions.map((option) => {
+                const isSelected = selectedDress === option.id;
+                const snapshot = dressSnapshots[option.id];
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    className={`wardrobe-card wardrobe-card--${option.id}${isSelected ? " wardrobe-card--selected" : ""}`}
+                    onMouseEnter={() => audioEngineRef.current?.playHoverChime()}
+                    onClick={() => handleSelectYukuDress(option.id)}
+                  >
+                    <div className="wardrobe-card__preview">
+                      {snapshot ? (
+                        <img
+                          src={snapshot}
+                          alt={`${option.name} 3D Preview`}
+                          className="wardrobe-card__img"
+                        />
+                      ) : (
+                        <span
+                          className={`wardrobe-card__swatch wardrobe-card__swatch--${option.id}`}
+                          aria-hidden="true"
+                        />
+                      )}
+                      {isSelected ? (
+                        <span className="wardrobe-card__check" aria-hidden="true">
+                          <Check size={14} />
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="wardrobe-card__info">
+                      <span className="wardrobe-card__color">{option.colorLabel}</span>
+                      <span className="wardrobe-card__name">{option.name}</span>
+                      <span className="wardrobe-card__note">{option.silhouetteNote}</span>
+                      <span className="wardrobe-card__cta">
+                        {isSelected ? "Wearing Now ✓" : "Select Dress"}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {selectedDress ? (
+              <div className="wardrobe-complete-wrap">
+                <button
+                  type="button"
+                  className="wardrobe-complete-btn"
+                  onMouseEnter={() => audioEngineRef.current?.playHoverChime()}
+                  onClick={handleFinishWardrobe}
+                >
+                  Ready For Birthday Night ❤️
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {/* FINAL CELEBRATORY ENDING OVERLAY */}
+      {stage === "story_end" ? (
         <div
-          className={`cinema-ending-fade${stage === "story_end" ? " cinema-ending-fade--interactive" : ""}`}
-          style={{ opacity: endFadeOpacity }}
+          className="cinema-ending-fade cinema-ending-fade--interactive"
+          style={{ opacity: endFadeOpacity || 1 }}
           aria-live="polite"
         >
-          {stage === "story_end" ? (
-            <div className="cinema-ending-card">
-              <Heart className="cinema-ending-card__heart" size={34} fill="currentColor" />
-              <h2 className="cinema-ending-card__title">On my way to meet you, Yuku... ❤️</h2>
-              <p className="cinema-ending-card__sub">Happy Birthday, My Princess.</p>
+          <div className="cinema-ending-card">
+            <Heart className="cinema-ending-card__heart" size={34} fill="currentColor" />
+            <h2 className="cinema-ending-card__title">Together with you, Yuku... ❤️</h2>
+            <p className="cinema-ending-card__sub">Happy Birthday, My Princess.</p>
+            <div className="cinema-ending-actions">
+              <button
+                type="button"
+                className="cinema-replay-btn"
+                onMouseEnter={() => audioEngineRef.current?.playHoverChime()}
+                onClick={handleBackToWardrobe}
+              >
+                <Sparkles size={14} /> Change Dress
+              </button>
               <button
                 type="button"
                 className="cinema-replay-btn"
@@ -2225,7 +3751,7 @@ export function RomanticStoryExperience() {
                 <RotateCcw size={14} /> Watch Again
               </button>
             </div>
-          ) : null}
+          </div>
         </div>
       ) : null}
 

@@ -1886,6 +1886,7 @@
   font-size: clamp(22px, 3vw, 30px);
   font-weight: 500;
   line-height: 1.25;
+  animation: cinema-rise-in 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .cinema-bubble__follow {
@@ -1961,6 +1962,79 @@
 
 .cinema-3d-btn:active {
   transform: translateY(3px) scale(0.98);
+}
+
+/* Scene 8: Playful Proposal YES (growing) & NO (shrinking -> vanishing) */
+.cinema-choice-row--proposal {
+  flex-wrap: nowrap;
+  gap: 24px;
+  min-height: 76px;
+}
+
+.proposal-yes-btn {
+  transform-origin: center center;
+  transition:
+    scale 0.34s cubic-bezier(0.34, 1.4, 0.64, 1),
+    transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.28s ease,
+    filter 0.18s ease;
+}
+
+.proposal-yes-btn--step-0 { scale: 1; }
+.proposal-yes-btn--step-1 { scale: 1.06; }
+.proposal-yes-btn--step-2 { scale: 1.12; }
+.proposal-yes-btn--step-3 { scale: 1.18; }
+.proposal-yes-btn--step-4 { scale: 1.24; }
+.proposal-yes-btn--step-5 {
+  scale: 1.3;
+  box-shadow:
+    0 8px 0 #b8426b,
+    0 22px 40px rgba(10, 2, 12, 0.7),
+    0 0 38px rgba(255, 138, 178, 0.66),
+    inset 0 2px 3px rgba(255, 255, 255, 0.8);
+}
+.proposal-yes-btn--step-6 {
+  scale: 1.34;
+  box-shadow:
+    0 9px 0 #b8426b,
+    0 24px 44px rgba(10, 2, 12, 0.72),
+    0 0 44px rgba(255, 138, 178, 0.76),
+    inset 0 2px 4px rgba(255, 255, 255, 0.85);
+}
+
+.proposal-no-btn {
+  max-width: 180px;
+  transform-origin: center center;
+  transition:
+    scale 0.32s cubic-bezier(0.34, 1.4, 0.64, 1),
+    opacity 0.28s ease,
+    max-width 0.34s cubic-bezier(0.16, 1, 0.3, 1),
+    min-width 0.34s cubic-bezier(0.16, 1, 0.3, 1),
+    padding 0.34s cubic-bezier(0.16, 1, 0.3, 1),
+    margin-left 0.34s cubic-bezier(0.16, 1, 0.3, 1),
+    border-width 0.34s ease,
+    transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 0.18s ease;
+}
+
+.proposal-no-btn--step-0 { scale: 1; opacity: 1; }
+.proposal-no-btn--step-1 { scale: 0.86; opacity: 0.96; }
+.proposal-no-btn--step-2 { scale: 0.72; opacity: 0.9; }
+.proposal-no-btn--step-3 { scale: 0.56; opacity: 0.84; }
+.proposal-no-btn--step-4 { scale: 0.4; opacity: 0.78; }
+.proposal-no-btn--step-5 { scale: 0.24; opacity: 0.72; }
+.proposal-no-btn--step-6 {
+  scale: 0;
+  opacity: 0;
+  min-width: 0;
+  max-width: 0;
+  min-height: 0;
+  padding: 0;
+  margin-left: -24px;
+  border-width: 0;
+  overflow: hidden;
+  pointer-events: none;
+  animation: none;
 }
 
 .cinema-mind-wrap {
@@ -2128,13 +2202,13 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 18px;
+  bottom: 16px;
   z-index: 20;
   display: flex;
   justify-content: center;
   padding: 0 16px;
   pointer-events: none;
-  animation: cinema-rise-in 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: cinema-rise-in 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .cinema-celebration-card {
@@ -2143,43 +2217,42 @@
   align-items: center;
   gap: 8px;
   max-width: min(640px, 94vw);
-  padding: 16px 26px 18px;
-  border: 1.5px solid rgba(244, 206, 132, 0.52);
+  padding: 16px 28px 18px;
+  border: 1px solid rgba(244, 206, 132, 0.48);
   border-radius: 22px;
-  background: linear-gradient(160deg, rgba(44, 14, 34, 0.9), rgba(20, 7, 17, 0.92));
+  background: linear-gradient(160deg, rgba(42, 12, 32, 0.9), rgba(18, 5, 16, 0.92));
   box-shadow:
-    0 22px 52px rgba(4, 1, 8, 0.75),
-    0 0 36px rgba(255, 138, 178, 0.3);
+    0 24px 54px rgba(4, 1, 8, 0.78),
+    0 0 40px rgba(255, 138, 178, 0.34);
   text-align: center;
   pointer-events: auto;
 }
 
 .cinema-celebration-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   color: var(--champagne);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
 }
 
 .cinema-celebration-title {
   margin: 0;
   color: var(--cream);
   font-family: var(--font-display);
-  font-size: clamp(22px, 3.2vw, 35px);
+  font-size: clamp(22px, 3.2vw, 34px);
   font-weight: 500;
   line-height: 1.08;
-  text-shadow: 0 0 24px rgba(255, 142, 184, 0.45);
+  text-wrap: balance;
+  text-shadow:
+    0 0 26px rgba(247, 214, 141, 0.52),
+    0 0 14px rgba(255, 142, 184, 0.45);
 }
 
 .cinema-celebration-lines {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  margin-bottom: 6px;
+  gap: 4px;
+  margin-bottom: 4px;
 }
 
 .cinema-celebration-subtitle {
@@ -2189,7 +2262,23 @@
   font-family: var(--font-display);
   font-size: clamp(14px, 1.8vw, 18px);
   font-style: italic;
-  line-height: 1.32;
+  line-height: 1.34;
+  text-wrap: balance;
+  animation: cinema-rise-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.cinema-celebration-final-line {
+  margin: 6px 0 0;
+  padding: 8px 18px;
+  border-top: 1px solid rgba(244, 206, 132, 0.35);
+  color: var(--champagne);
+  font-family: var(--font-display);
+  font-size: clamp(17px, 2.3vw, 24px);
+  font-weight: 500;
+  font-style: italic;
+  line-height: 1.25;
+  text-shadow: 0 0 20px rgba(255, 168, 202, 0.52);
+  animation: cinema-rise-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* Scene 6 Romantic Departure Ending Fade */
@@ -2377,6 +2466,19 @@
     padding: 11px 22px;
     font-size: 15px;
   }
+  .cinema-choice-row--proposal {
+    gap: 16px;
+    min-height: 68px;
+  }
+  .proposal-yes-btn--step-4 { scale: 1.2; }
+  .proposal-yes-btn--step-5 { scale: 1.24; }
+  .proposal-yes-btn--step-6 { scale: 1.28; }
+  .proposal-no-btn--step-6 {
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    margin-left: -16px;
+  }
   .cinema-heart-overlay {
     bottom: 14px;
   }
@@ -2388,6 +2490,277 @@
   }
   .cinema-celebration-card {
     padding: 14px 16px;
+  }
+}
+
+/* =========================================================================
+   SCENE 12: LUXURY 3D DRESSING ROOM WARDROBE UI (SOFT PINK & CHAMPAGNE GOLD)
+   ========================================================================= */
+.wardrobe-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 18px 18px;
+  pointer-events: none;
+}
+
+.wardrobe-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: min(580px, 92vw);
+  padding: 10px 24px 12px;
+  border: 1px solid rgba(246, 206, 138, 0.45);
+  border-radius: 20px;
+  background: linear-gradient(155deg, rgba(48, 16, 35, 0.9), rgba(22, 8, 18, 0.92));
+  box-shadow:
+    0 16px 36px rgba(8, 2, 10, 0.58),
+    0 0 26px rgba(255, 148, 192, 0.24);
+  text-align: center;
+  animation: cinema-rise-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.wardrobe-title {
+  margin: 0;
+  color: #fff6fa;
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3vw, 31px);
+  font-weight: 500;
+  line-height: 1.1;
+  text-shadow: 0 0 18px rgba(244, 206, 134, 0.42);
+}
+
+.wardrobe-subtitle {
+  margin: 0;
+  color: var(--rose);
+  font-family: var(--font-display);
+  font-size: clamp(14px, 1.8vw, 18px);
+  font-style: italic;
+}
+
+.wardrobe-dock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(860px, 96vw);
+  pointer-events: auto;
+  animation: cinema-rise-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+}
+
+.wardrobe-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+}
+
+.wardrobe-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1.5px solid rgba(246, 206, 138, 0.34);
+  border-radius: 18px;
+  color: var(--cream);
+  background: linear-gradient(155deg, rgba(52, 18, 38, 0.94), rgba(24, 8, 19, 0.96));
+  box-shadow:
+    0 18px 36px rgba(6, 2, 10, 0.65),
+    inset 0 1px 0 rgba(255, 240, 232, 0.2);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.24s ease, box-shadow 0.24s ease;
+}
+
+.wardrobe-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(255, 204, 224, 0.8);
+  box-shadow:
+    0 24px 44px rgba(6, 2, 10, 0.72),
+    0 0 28px rgba(255, 148, 192, 0.32);
+}
+
+.wardrobe-card--selected {
+  transform: translateY(-4px);
+  border-color: #f4d084;
+  background: linear-gradient(155deg, rgba(84, 26, 56, 0.96), rgba(34, 10, 24, 0.97));
+  box-shadow:
+    0 24px 48px rgba(6, 2, 10, 0.76),
+    0 0 34px rgba(244, 208, 132, 0.48),
+    inset 0 1px 0 rgba(255, 248, 226, 0.45);
+}
+
+.wardrobe-card__preview {
+  position: relative;
+  flex: 0 0 74px;
+  width: 74px;
+  height: 92px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 228, 236, 0.25);
+  background: radial-gradient(circle at 50% 42%, rgba(255, 224, 238, 0.22), rgba(20, 7, 16, 0.85));
+}
+
+.wardrobe-card__img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.wardrobe-card__swatch {
+  width: 38px;
+  height: 54px;
+  border-radius: 8px 8px 18px 18px;
+}
+
+.wardrobe-card__swatch--yellow {
+  background: linear-gradient(180deg, #ffe27a, #f2b718);
+}
+
+.wardrobe-card__swatch--red {
+  background: linear-gradient(180deg, #e0284c, #8c0c26);
+}
+
+.wardrobe-card__swatch--blue {
+  background: linear-gradient(180deg, #52ace8, #1a4d96);
+}
+
+.wardrobe-card__check {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 50%;
+  color: #240814;
+  background: linear-gradient(135deg, #ffe6a8, #f4c668);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+}
+
+.wardrobe-card__info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wardrobe-card__color {
+  color: var(--champagne);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.wardrobe-card__name {
+  color: var(--cream);
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.12;
+}
+
+.wardrobe-card__note {
+  color: rgba(255, 224, 236, 0.74);
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.wardrobe-card__cta {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: #2c0b19;
+  background: linear-gradient(135deg, #ffe2ed, #f5b4cc);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.wardrobe-card--selected .wardrobe-card__cta {
+  background: linear-gradient(135deg, #fff0ba, #efc268);
+}
+
+.wardrobe-complete-wrap {
+  animation: cinema-rise-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.wardrobe-complete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 26px;
+  border: 1.5px solid rgba(255, 242, 228, 0.85);
+  border-radius: 999px;
+  color: #240814;
+  background: linear-gradient(135deg, #ffe4ee 0%, #ffa0c0 52%, #f4cb7a 100%);
+  box-shadow:
+    0 10px 26px rgba(255, 134, 180, 0.45),
+    0 5px 0 #a33e63;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+
+.wardrobe-complete-btn:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+}
+
+.cinema-ending-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+@media (max-width: 780px) {
+  .wardrobe-hud {
+    padding: 12px 10px 12px;
+  }
+  .wardrobe-header {
+    padding: 8px 14px;
+  }
+  .wardrobe-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .wardrobe-card {
+    flex-direction: column;
+    align-items: center;
+    padding: 8px 6px;
+    gap: 6px;
+    text-align: center;
+  }
+  .wardrobe-card__preview {
+    flex: 0 0 auto;
+    width: 64px;
+    height: 76px;
+  }
+  .wardrobe-card__note {
+    display: none;
+  }
+  .wardrobe-card__name {
+    font-size: 13px;
+  }
+  .wardrobe-card__cta {
+    align-self: center;
+    font-size: 10px;
   }
 }
 

@@ -20,23 +20,29 @@ export function pathCenterZ(x: number): number {
 export function groundHeightAt(x: number, z: number): number {
   const distFromPath = Math.abs(z - pathCenterZ(x));
   const roadFlatten = THREE.MathUtils.smoothstep(distFromPath, 1.35, 5.2);
+  const societyFade = 1 - THREE.MathUtils.smoothstep(x, 46.5, 54.5);
   const rollingHills =
     (Math.sin(x * 0.14) * Math.cos(z * 0.16) * 1.15 +
       Math.sin((x + z) * 0.09) * 0.65 +
       Math.max(0, Math.abs(z) - 9) * 0.12) *
-    roadFlatten;
+    roadFlatten *
+    societyFade;
   return rollingHills;
 }
+
+export const MEETING_CLEARING_X = 36.2;
 
 export interface GardenWorldHandle {
   group: THREE.Group;
   heroButterflyPos: THREE.Vector3;
+  setGoldenHour: (amount: number) => void;
   update: (
     elapsed: number,
     delta: number,
     options?: {
       butterflyFocus?: THREE.Vector3;
       heroButterflyTarget?: THREE.Vector3;
+      focusX?: number;
     },
   ) => void;
   dispose: () => void;
@@ -81,18 +87,29 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
     return item;
   };
 
-  // 1. Fresh Warm Morning Garden Sky Dome (pastel azure -> rose peach -> golden sunrise)
-  const skyGeo = track(new THREE.SphereGeometry(95, 36, 24));
+  // 1. Fresh Warm Morning -> Golden Hour Garden Sky Dome
+  const morningZenith = new THREE.Color("#295182");
+  const morningMid = new THREE.Color("#e89ab2");
+  const morningHorizon = new THREE.Color("#ffdca3");
+  const goldenZenith = new THREE.Color("#3b3773");
+  const goldenMid = new THREE.Color("#f08d9e");
+  const goldenHorizon = new THREE.Color("#ffc37b");
+  const morningCloudEmissive = new THREE.Color(0xf7b9b0);
+  const goldenCloudEmissive = new THREE.Color(0xff9e74);
+  const morningSunbeamColor = new THREE.Color(0xffe2a8);
+  const goldenSunbeamColor = new THREE.Color(0xffca7a);
+
+  const skyGeo = track(new THREE.SphereGeometry(125, 36, 24));
   const skyMat = track(
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
       uniforms: {
         uTime: { value: 0 },
-        uZenith: { value: new THREE.Color("#295182") },
-        uMid: { value: new THREE.Color("#e89ab2") },
-        uHorizon: { value: new THREE.Color("#ffdca3") },
-        uSunDir: { value: new THREE.Vector3(0.42, 0.28, -0.86).normalize() },
+        uZenith: { value: morningZenith.clone() },
+        uMid: { value: morningMid.clone() },
+        uHorizon: { value: morningHorizon.clone() },
+        uSunDir: { value: new THREE.Vector3(0.46, 0.24, -0.84).normalize() },
       },
       vertexShader: `
         varying vec3 vWorldDir;
@@ -126,10 +143,11 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
     }),
   );
   const skyDome = new THREE.Mesh(skyGeo, skyMat);
+  skyDome.position.x = 14;
   group.add(skyDome);
 
-  // Soft 3D Warm Morning Sunlight Shafts
-  const sunbeamGeo = track(new THREE.ConeGeometry(7.8, 36, 20, 1, true));
+  // Soft 3D Warm Morning & Golden-Hour Sunlight Shafts
+  const sunbeamGeo = track(new THREE.ConeGeometry(8.2, 38, 20, 1, true));
   const sunbeamMat = track(
     new THREE.MeshBasicMaterial({
       color: 0xffe2a8,
@@ -140,21 +158,22 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
       blending: THREE.AdditiveBlending,
     }),
   );
-  const sunbeams: THREE.Mesh[] = [];
-  for (let i = 0; i < 3; i++) {
+  const sunbeams: Array<{ mesh: THREE.Mesh; baseOffsetX: number; index: number }> = [];
+  for (let i = 0; i < 4; i++) {
     const beam = new THREE.Mesh(sunbeamGeo, sunbeamMat);
-    beam.position.set(-5 + i * 6.5, 9.2, -10 - i * 2);
-    beam.rotation.set(0.32, 0, -0.32 + i * 0.08);
+    const offsetX = -10 + i * 7.2;
+    beam.position.set(offsetX, 9.2, -10 - (i % 3) * 2.2);
+    beam.rotation.set(0.32, 0, -0.32 + i * 0.06);
     group.add(beam);
-    sunbeams.push(beam);
+    sunbeams.push({ mesh: beam, baseOffsetX: offsetX, index: i });
   }
 
-  // 2. Soft Moving Morning Clouds
+  // 2. Soft Moving Morning & Golden-Hour Clouds
   const cloudMat = track(
     new THREE.MeshStandardMaterial({
       color: 0xfff3eb,
       emissive: 0xf7b9b0,
-      emissiveIntensity: 0.2,
+      emissiveIntensity: 0.22,
       roughness: 0.9,
       metalness: 0.0,
       transparent: true,
@@ -166,9 +185,11 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
   const cloudConfigs = [
     { x: -18, y: 12.5, z: -28, s: 1.5, speed: 0.28 },
     { x: 4, y: 14.2, z: -34, s: 1.85, speed: 0.21 },
-    { x: 22, y: 11.8, z: -26, s: 1.35, speed: 0.26 },
+    { x: 24, y: 11.8, z: -26, s: 1.45, speed: 0.26 },
+    { x: 42, y: 13.8, z: -32, s: 1.9, speed: 0.22 },
     { x: -6, y: 13.5, z: -42, s: 2.1, speed: 0.16 },
-    { x: 14, y: 15.0, z: -38, s: 1.7, speed: 0.19 },
+    { x: 16, y: 15.0, z: -38, s: 1.7, speed: 0.19 },
+    { x: 54, y: 12.4, z: -30, s: 1.65, speed: 0.24 },
   ];
   const cloudPuffs: Array<[number, number, number, number]> = [
     [0, 0, 0, 1.55],
@@ -191,13 +212,14 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
     clouds.push({ node: cGroup, baseX: cfg.x, speed: cfg.speed });
   }
 
-  // 3. Fresh Green Meadow Terrain
+  // 3. Extended Fresh Green Meadow Terrain (covering x = -56 .. +84)
   const grassTex = track(createGrassTexture(maxAnisotropy));
-  const terrainGeo = track(new THREE.PlaneGeometry(110, 110, 96, 96));
+  const terrainShiftX = 14;
+  const terrainGeo = track(new THREE.PlaneGeometry(142, 110, 120, 96));
   terrainGeo.rotateX(-Math.PI / 2);
   const posAttr = terrainGeo.attributes["position"] as THREE.BufferAttribute;
   for (let i = 0; i < posAttr.count; i++) {
-    const vx = posAttr.getX(i);
+    const vx = posAttr.getX(i) + terrainShiftX;
     const vz = posAttr.getZ(i);
     posAttr.setY(i, groundHeightAt(vx, vz));
   }
@@ -211,20 +233,21 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
     }),
   );
   const terrain = new THREE.Mesh(terrainGeo, terrainMat);
+  terrain.position.x = terrainShiftX;
   terrain.receiveShadow = true;
   group.add(terrain);
 
-  // 4. Winding Garden Pathway Ribbon
+  // 4. Extended Winding Garden Pathway Ribbon (x = -30 .. +58)
   const pathTex = track(createPathTexture(maxAnisotropy));
-  const pathSegments = 120;
-  const pathWidth = 2.45;
+  const pathSegments = 180;
+  const pathWidth = 2.48;
   const pathPositions: number[] = [];
   const pathUvs: number[] = [];
   const pathIndices: number[] = [];
 
   for (let i = 0; i <= pathSegments; i++) {
     const t = i / pathSegments;
-    const x = THREE.MathUtils.lerp(-30, 30, t);
+    const x = THREE.MathUtils.lerp(-30, 52.2, t);
     const cz = pathCenterZ(x);
     const dx = 0.1;
     const dz = pathCenterZ(x + dx) - cz;
@@ -239,7 +262,7 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
 
     pathPositions.push(lx, groundHeightAt(lx, lz) + 0.035, lz);
     pathPositions.push(rx, groundHeightAt(rx, rz) + 0.035, rz);
-    pathUvs.push(0, t * 14, 1, t * 14);
+    pathUvs.push(0, t * 22, 1, t * 22);
 
     if (i < pathSegments) {
       const base = i * 2;
@@ -271,14 +294,14 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
   const stoneMat = track(
     new THREE.MeshStandardMaterial({ color: 0xc5b2a8, roughness: 0.82, metalness: 0.05 }),
   );
-  const stoneCount = 46;
+  const stoneCount = 76;
   const stoneInst = new THREE.InstancedMesh(stoneGeo, stoneMat, stoneCount);
   stoneInst.receiveShadow = true;
   for (let i = 0; i < stoneCount; i++) {
     const t = i / (stoneCount - 1);
-    const x = THREE.MathUtils.lerp(-22, 22, t);
+    const x = THREE.MathUtils.lerp(-22, 50.8, t);
     const side = i % 2 === 0 ? 1 : -1;
-    const z = pathCenterZ(x) + side * (1.28 + (i % 3) * 0.09);
+    const z = pathCenterZ(x) + side * (1.3 + (i % 3) * 0.09);
     const y = groundHeightAt(x, z) + 0.03;
     _dummy.position.set(x, y, z);
     _dummy.rotation.set(0, i * 1.1, 0);
@@ -289,7 +312,102 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
   stoneInst.computeBoundingSphere();
   group.add(stoneInst);
 
-  // Distant Misty Hillside Ridge for Atmospheric Depth
+  // Romantic Meeting Clearing Plaza & Floral Archway around x = 36.2 (where Yuku waits!)
+  const clearingZ = pathCenterZ(MEETING_CLEARING_X);
+  const clearingY = groundHeightAt(MEETING_CLEARING_X, clearingZ);
+  const clearingPadMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xdcbca8,
+      roughness: 0.84,
+      metalness: 0.04,
+    }),
+  );
+  const clearingPad = new THREE.Mesh(
+    track(new THREE.CylinderGeometry(3.2, 3.45, 0.06, 32)),
+    clearingPadMat,
+  );
+  clearingPad.position.set(MEETING_CLEARING_X + 0.15, clearingY + 0.018, clearingZ + 0.25);
+  clearingPad.receiveShadow = true;
+  group.add(clearingPad);
+
+  // Floral Rose Gazebo Arch beside the clearing (frames the two-shot romantically)
+  const archGroup = new THREE.Group();
+  archGroup.position.set(MEETING_CLEARING_X + 0.45, clearingY, clearingZ - 2.35);
+  archGroup.rotation.y = -0.18;
+  const archGoldMat = track(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xebd19c,
+      metalness: 0.65,
+      roughness: 0.28,
+      clearcoat: 0.4,
+    }),
+  );
+  const archPillarGeo = track(new THREE.CylinderGeometry(0.055, 0.068, 2.35, 12));
+  for (const s of [-1, 1]) {
+    const pillar = new THREE.Mesh(archPillarGeo, archGoldMat);
+    pillar.position.set(s * 1.32, 1.17, 0);
+    pillar.castShadow = true;
+    archGroup.add(pillar);
+  }
+  const archCurve = new THREE.Mesh(
+    track(new THREE.TorusGeometry(1.32, 0.055, 10, 28, Math.PI)),
+    archGoldMat,
+  );
+  archCurve.position.set(0, 2.34, 0);
+  archCurve.castShadow = true;
+  archGroup.add(archCurve);
+
+  // Lush Rose Clusters & Warm Fairy Glow Bulbs draped along the Archway
+  const archLeafMat = track(new THREE.MeshStandardMaterial({ color: 0x3b7647, roughness: 0.78 }));
+  const archRoseColors = [0xff85a8, 0xffbfd3, 0xff6b94, 0xffe4ec];
+  const archRoseMats = archRoseColors.map((hex) =>
+    track(
+      new THREE.MeshStandardMaterial({
+        color: hex,
+        emissive: 0x4b1025,
+        emissiveIntensity: 0.2,
+        roughness: 0.4,
+      }),
+    ),
+  );
+  const archBulbMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xfff2cf,
+      emissive: 0xffc978,
+      emissiveIntensity: 1.45,
+      roughness: 0.2,
+    }),
+  );
+  const archLeafGeo = track(new THREE.IcosahedronGeometry(0.18, 1));
+  const archRoseGeo = track(new THREE.DodecahedronGeometry(0.11, 1));
+  const archBulbGeo = track(new THREE.SphereGeometry(0.045, 8, 8));
+
+  for (let i = 0; i <= 10; i++) {
+    const a = (i / 10) * Math.PI;
+    const ax = Math.cos(a) * 1.32;
+    const ay = 2.34 + Math.sin(a) * 1.32;
+
+    const leafPuff = new THREE.Mesh(archLeafGeo, archLeafMat);
+    leafPuff.position.set(ax, ay, (i % 2 === 0 ? 1 : -1) * 0.06);
+    leafPuff.scale.set(1.1, 0.85, 0.9);
+    archGroup.add(leafPuff);
+
+    const roseMesh = new THREE.Mesh(archRoseGeo, archRoseMats[i % archRoseMats.length]!);
+    roseMesh.position.set(ax * 0.97, ay + 0.05, 0.11);
+    archGroup.add(roseMesh);
+
+    if (i % 2 === 1) {
+      const bulb = new THREE.Mesh(archBulbGeo, archBulbMat);
+      bulb.position.set(ax * 0.95, ay - 0.11, 0.05);
+      archGroup.add(bulb);
+    }
+  }
+  const archWarmLight = new THREE.PointLight(0xffcb8c, 1.35, 9.5, 2);
+  archWarmLight.position.set(0, 2.85, 0.7);
+  archGroup.add(archWarmLight);
+  group.add(archGroup);
+
+  // Distant Misty Hillside Ridge for Atmospheric Depth across the entire horizon
   const ridgeMat = track(
     new THREE.MeshStandardMaterial({
       color: 0x3b5848,
@@ -301,6 +419,7 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
     [-24, -36, 16, 6.2, 10],
     [2, -40, 22, 7.6, 12],
     [28, -35, 18, 5.8, 10],
+    [52, -38, 22, 7.0, 12],
   ];
   for (const [rx, rz, rw, rh, rd] of ridgeSpecs) {
     const ridgeGeo = track(new THREE.SphereGeometry(1, 20, 12));
@@ -320,17 +439,24 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
     [1.8, -3.4, 1.0],
     [6.5, 3.3, 1.15],
     [12.2, -3.2, 1.05],
+    [19.5, 3.4, 1.1],
+    [26.2, -3.5, 1.05],
+    [32.5, 3.6, 1.12],
+    [40.4, -3.5, 1.08],
+    [47.2, 3.3, 1.12],
+    [49.8, -3.4, 1.06],
   ];
   for (const [bx, bz, bs] of bushCoords) {
+    const zWorld = pathCenterZ(bx) + bz;
     const bMesh = new THREE.Mesh(bushGeo, bushMat);
-    bMesh.position.set(bx, groundHeightAt(bx, bz) + 0.25 * bs, bz);
+    bMesh.position.set(bx, groundHeightAt(bx, zWorld) + 0.25 * bs, zWorld);
     bMesh.scale.set(1.25 * bs, 0.85 * bs, 1.05 * bs);
     bMesh.castShadow = true;
     bMesh.receiveShadow = true;
     group.add(bMesh);
   }
 
-  // 5. Trees with Gently Swaying Branches & Blossom Canopies (including shade tree near parked bicycle at x=-3.2)
+  // 5. Trees with Gently Swaying Branches & Blossom Canopies
   const barkTex = track(createBarkTexture(maxAnisotropy));
   const trunkMat = track(
     new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.9, metalness: 0.02 }),
@@ -354,15 +480,24 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
   const treeCoords: Array<[number, number, number, boolean]> = [
     [-13.5, -5.6, 1.12, true],
     [-8.4, 5.2, 1.05, true],
-    [-3.1, -3.55, 1.24, true], // Shade tree beside the parked bicycle!
+    [-3.1, -3.55, 1.24, true], // Shade tree beside parked bicycle
     [2.4, -6.1, 1.18, false],
     [7.8, 5.8, 1.15, true],
     [13.4, -5.8, 1.22, true],
     [17.8, 5.4, 1.14, false],
+    [23.2, -5.8, 1.2, true],
+    [28.6, 5.6, 1.16, true],
+    [33.8, -6.4, 1.24, true],
+    [39.8, 5.8, 1.18, true], // Blossom tree framing Yuku's meeting clearing
+    [45.6, -5.6, 1.22, false],
+    [49.8, 5.6, 1.18, true],
+    [50.4, -5.8, 1.16, true],
     [-15.8, 5.5, 1.1, false],
     [-2.8, -11.5, 1.35, false],
     [5.8, -12.8, 1.38, true],
     [18.5, -10.5, 1.28, false],
+    [31.5, -11.8, 1.34, true],
+    [44.2, -12.0, 1.32, true],
     [-17.8, -10.2, 1.32, true],
   ];
 
@@ -410,8 +545,8 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
     treeSwings.push({ canopy, phase: idx * 0.85, amp: 0.032 + (idx % 3) * 0.008 });
   });
 
-  // 6. Instanced 3D Swaying Grass Blades + Multi-color Wildflowers
-  const grassBladeCount = isMobile ? 520 : 960;
+  // 6. Instanced 3D Swaying Grass Blades + Multi-color Wildflowers (extending to x = 56)
+  const grassBladeCount = isMobile ? 760 : 1380;
   const bladeGeo = track(new THREE.ConeGeometry(0.045, 0.34, 4));
   bladeGeo.translate(0, 0.17, 0);
   const bladeMat = track(
@@ -421,9 +556,9 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
   const grassBases: Array<{ x: number; y: number; z: number; s: number; rot: number }> = [];
 
   for (let i = 0; i < grassBladeCount; i++) {
-    const x = (Math.random() - 0.5) * 38;
+    const x = THREE.MathUtils.lerp(-20, 50.5, Math.random());
     const side = i % 2 === 0 ? 1 : -1;
-    const offset = 1.45 + Math.pow(Math.random(), 0.75) * 9.5;
+    const offset = 1.48 + Math.pow(Math.random(), 0.75) * 9.5;
     const z = pathCenterZ(x) + side * offset;
     const y = groundHeightAt(x, z);
     const s = 0.75 + Math.random() * 0.75;
@@ -446,8 +581,8 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
   grassInst.frustumCulled = false;
   group.add(grassInst);
 
-  // Multi-part Instanced 3D Wildflowers along both sides of the winding path
-  const flowerCount = isMobile ? 130 : 230;
+  // Multi-part Instanced 3D Wildflowers along the entire winding path + dense floral clearing around Yuku
+  const flowerCount = isMobile ? 190 : 340;
   const stemGeo = track(new THREE.CylinderGeometry(0.015, 0.022, 0.32, 5));
   stemGeo.translate(0, 0.16, 0);
   const stemMat = track(new THREE.MeshStandardMaterial({ color: 0x3b7a44, roughness: 0.75 }));
@@ -478,16 +613,40 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
   const flowerBases: Array<{ x: number; y: number; z: number; s: number; phase: number }> = [];
 
   for (let i = 0; i < flowerCount; i++) {
-    // Concentrate extra blooms around x = -9.8 (where the boy pauses to admire the flowers in Scene 1)
-    const x =
-      i < 22
-        ? -9.8 + (Math.random() - 0.5) * 2.1
-        : THREE.MathUtils.lerp(-20, 20, i / flowerCount) + (Math.random() - 0.5) * 0.9;
-    const side = i < 22 ? 1 : i % 2 === 0 ? 1 : -1;
-    const dist = i < 22 ? 1.4 + Math.random() * 1.4 : 1.48 + Math.random() * 4.8;
+    let x = 0;
+    let side = 1;
+    let dist = 2.0;
+    let s = 1.0;
+
+    if (i < 22) {
+      // Scene 1 flower spot
+      x = -9.8 + (Math.random() - 0.5) * 2.1;
+      side = 1;
+      dist = 1.45 + Math.random() * 1.4;
+      s = 1.05 + Math.random() * 0.35;
+    } else if (i < 60) {
+      // Extra lush floral ring framing Yuku's golden-hour meeting clearing
+      const angle = ((i - 22) / 38) * Math.PI * 2;
+      const rad = 2.95 + Math.random() * 1.45;
+      x = MEETING_CLEARING_X + Math.cos(angle) * rad;
+      const zRing = clearingZ + Math.sin(angle) * rad;
+      const yRing = groundHeightAt(x, zRing);
+      s = 1.02 + Math.random() * 0.38;
+      flowerBases.push({ x, y: yRing, z: zRing, s, phase: i * 0.41 });
+      _color.setHex(flowerColors[i % flowerColors.length]!);
+      bloomInst.setColorAt(i, _color);
+      continue;
+    } else {
+      x =
+        THREE.MathUtils.lerp(-20, 50.5, (i - 60) / (flowerCount - 60)) +
+        (Math.random() - 0.5) * 1.1;
+      side = i % 2 === 0 ? 1 : -1;
+      dist = 1.5 + Math.random() * 4.8;
+      s = 0.78 + Math.random() * 0.52;
+    }
+
     const z = pathCenterZ(x) + side * dist;
     const y = groundHeightAt(x, z);
-    const s = i < 22 ? 1.05 + Math.random() * 0.35 : 0.78 + Math.random() * 0.52;
     flowerBases.push({ x, y, z, s, phase: i * 0.41 });
 
     _color.setHex(flowerColors[i % flowerColors.length]!);
@@ -498,7 +657,7 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
   centerInst.frustumCulled = false;
   group.add(stemInst, bloomInst, centerInst);
 
-  // 7. Ambient Butterflies + Glowing Hero Magical Butterfly (Scene 2 companion!)
+  // 7. Ambient Butterflies + Glowing Hero Magical Butterfly
   const bodyGeo = track(new THREE.CapsuleGeometry(0.018, 0.09, 4, 6));
   bodyGeo.rotateX(Math.PI / 2);
   const bodyMat = track(new THREE.MeshStandardMaterial({ color: 0x3b2232, roughness: 0.6 }));
@@ -513,7 +672,7 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
 
   const butterflyColors = [0xff8fab, 0xffd166, 0xf7b2d9, 0xffa69e, 0xe0aaff];
   const butterflies: ButterflyAgent[] = [];
-  const butterflyCount = isMobile ? 7 : 11;
+  const butterflyCount = isMobile ? 9 : 15;
 
   for (let i = 0; i < butterflyCount; i++) {
     const bRoot = new THREE.Group();
@@ -535,7 +694,7 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
     leftWing.scale.x = -1;
     bRoot.add(rightWing, leftWing);
 
-    const bx = THREE.MathUtils.lerp(-13, 14, i / Math.max(1, butterflyCount - 1));
+    const bx = THREE.MathUtils.lerp(-13, 52, i / Math.max(1, butterflyCount - 1));
     const bz = pathCenterZ(bx) + (i % 2 === 0 ? -1.8 : 2.1) + (Math.random() - 0.5) * 1.4;
     const by = groundHeightAt(bx, bz) + 0.9 + (i % 3) * 0.42;
 
@@ -659,14 +818,30 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
   const sparkPoints = new THREE.Points(sparkGeo, sparkMat);
   group.add(sparkPoints);
 
+  const setGoldenHour: GardenWorldHandle["setGoldenHour"] = (amount) => {
+    const g = THREE.MathUtils.clamp(amount, 0, 1);
+    (skyMat.uniforms["uZenith"]!.value as THREE.Color).copy(morningZenith).lerp(goldenZenith, g);
+    (skyMat.uniforms["uMid"]!.value as THREE.Color).copy(morningMid).lerp(goldenMid, g);
+    (skyMat.uniforms["uHorizon"]!.value as THREE.Color).copy(morningHorizon).lerp(goldenHorizon, g);
+    cloudMat.emissive.copy(morningCloudEmissive).lerp(goldenCloudEmissive, g);
+    cloudMat.emissiveIntensity = THREE.MathUtils.lerp(0.22, 0.38, g);
+    sunbeamMat.color.copy(morningSunbeamColor).lerp(goldenSunbeamColor, g);
+    sunbeamMat.opacity = THREE.MathUtils.lerp(0.065, 0.135, g);
+    archWarmLight.intensity = THREE.MathUtils.lerp(1.1, 2.4, g);
+  };
+
   const update: GardenWorldHandle["update"] = (elapsed, delta, options) => {
     const dt = Math.min(delta, 0.05);
     const butterflyFocus = options?.butterflyFocus;
     const heroButterflyTarget = options?.heroButterflyTarget;
+    const focusX = options?.focusX ?? 0;
 
-    // Drift morning clouds smoothly
+    // Keep sky dome centered horizontally near camera/ride focus on long society rides
+    skyDome.position.x = 14 + focusX * 0.85;
+
+    // Drift morning/golden clouds smoothly relative to active world focus
     for (const c of clouds) {
-      c.node.position.x = ((c.baseX + elapsed * c.speed + 35) % 70) - 35;
+      c.node.position.x = focusX + (((c.baseX + elapsed * c.speed + 40) % 80) - 40);
     }
 
     // Sway tree canopies gently
@@ -707,7 +882,7 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
     bloomInst.instanceMatrix.needsUpdate = true;
     centerInst.instanceMatrix.needsUpdate = true;
 
-    // Animated ambient butterflies (with 2-3 gliding alongside the character)
+    // Animated ambient butterflies (with 3 fluttering nearby the character/couple)
     for (let i = 0; i < butterflies.length; i++) {
       const b = butterflies[i]!;
       const angle = elapsed * b.speed + b.phase;
@@ -754,7 +929,7 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
     heroRightWing.rotation.z = heroFlap + 0.22;
     heroLeftWing.rotation.z = -(heroFlap + 0.22);
 
-    // Falling petals
+    // Falling petals (kept lush in a 32m window around focusX)
     for (let i = 0; i < petals.length; i++) {
       const p = petals[i]!;
       p.x += (p.vx + Math.sin(elapsed * 1.4 + i) * 0.22) * dt;
@@ -762,10 +937,10 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
       p.z += (p.vz + Math.cos(elapsed * 1.1 + i) * 0.15) * dt;
       p.rx += dt * 1.2;
       p.ry += dt * 1.6;
-      if (p.y < -0.2) {
-        p.y = 7.5 + Math.random() * 2.5;
-        p.x = (Math.random() - 0.5) * 32;
-        p.z = (Math.random() - 0.5) * 18;
+      if (p.y < -0.2 || Math.abs(p.x - focusX) > 20) {
+        p.y = 6.5 + Math.random() * 2.8;
+        p.x = focusX + (Math.random() - 0.5) * 30;
+        p.z = pathCenterZ(p.x) + (Math.random() - 0.5) * 16;
       }
       _dummy.position.set(p.x, p.y, p.z);
       _dummy.rotation.set(p.rx, p.ry, p.rz);
@@ -775,20 +950,27 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
     }
     petalInst.instanceMatrix.needsUpdate = true;
 
-    // Sparkle drift
+    // Sparkle drift (kept dense around focusX)
     const sparkAttr = sparkGeo.attributes["position"] as THREE.BufferAttribute;
     for (let i = 0; i < sparkCount; i++) {
       const phase = sparkPhases[i]!;
-      const sy = sparkAttr.getY(i) + dt * 0.22;
-      const sx = sparkAttr.getX(i) + Math.sin(elapsed * 0.9 + phase) * dt * 0.14;
-      sparkAttr.setXY(i, sx, sy > 7.2 ? 0.35 : sy);
+      let sx = sparkAttr.getX(i) + Math.sin(elapsed * 0.9 + phase) * dt * 0.14;
+      let sy = sparkAttr.getY(i) + dt * 0.22;
+      let sz = sparkAttr.getZ(i);
+      if (sy > 7.2) sy = 0.35;
+      if (Math.abs(sx - focusX) > 20) {
+        sx = focusX + (Math.random() - 0.5) * 32;
+        sz = pathCenterZ(sx) + (Math.random() - 0.5) * 18;
+      }
+      sparkAttr.setXYZ(i, sx, sy, sz);
     }
     sparkAttr.needsUpdate = true;
 
-    // Gentle morning sunbeam breathing
-    for (let i = 0; i < sunbeams.length; i++) {
-      const beam = sunbeams[i]!;
-      beam.rotation.z = -0.32 + i * 0.08 + Math.sin(elapsed * 0.35 + i) * 0.03;
+    // Gentle morning/golden-hour sunbeam breathing aligned with active focus
+    for (const beam of sunbeams) {
+      beam.mesh.position.x = focusX + beam.baseOffsetX;
+      beam.mesh.rotation.z =
+        -0.32 + beam.index * 0.06 + Math.sin(elapsed * 0.35 + beam.index) * 0.03;
     }
   };
 
@@ -798,5 +980,5 @@ export function createGardenWorld(maxAnisotropy: number, isMobile: boolean): Gar
     }
   };
 
-  return { group, heroButterflyPos, update, dispose };
+  return { group, heroButterflyPos, setGoldenHour, update, dispose };
 }

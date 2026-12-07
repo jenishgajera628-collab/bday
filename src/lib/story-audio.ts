@@ -9,7 +9,8 @@ export type AudioMood =
   | "heart_reveal"
   | "mind_question"
   | "celebration"
-  | "departure";
+  | "departure"
+  | "dressing_room";
 
 type MoodScoreConfig = {
   tempoMs: number;
@@ -155,6 +156,23 @@ const MOOD_SCORES: Record<AudioMood, MoodScoreConfig> = {
     padGain: 0.042,
     melodyGain: 0.042,
     cutoffHz: 2500,
+    withShimmerBell: true,
+  },
+  // 9. Luxury Dressing Room: warm fairytale harp/music-box elegance
+  dressing_room: {
+    tempoMs: 2400,
+    padChords: [
+      [261.63, 329.63, 392.0, 493.88], // Cmaj7
+      [220.0, 261.63, 329.63, 440.0], // Am9
+      [174.61, 261.63, 329.63, 392.0], // Fmaj9
+      [196.0, 246.94, 293.66, 392.0], // G6
+    ],
+    melodyNotes: [783.99, 659.25, 587.33, 659.25, 880.0, 783.99, 659.25, 523.25],
+    padWave: "sine",
+    melodyWave: "sine",
+    padGain: 0.036,
+    melodyGain: 0.038,
+    cutoffHz: 2300,
     withShimmerBell: true,
   },
 };

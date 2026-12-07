@@ -1,4 +1,3 @@
-import { Sparkles } from "lucide-react";
 import { useState } from "react";
 
 import { welcomePageCopy } from "@/lib/birthday-content";
@@ -25,7 +24,7 @@ export function BirthdayWelcomePage({
   return (
     <section
       className={`welcome-stage welcome-stage--3d${isLeaving ? " welcome-stage--leaving" : ""}`}
-      aria-label="Birthday Surprise Start Page for Yuku"
+      aria-label="A Little Surprise For You"
     >
       <div className="welcome-stage__ambient" aria-hidden="true">
         <div className="welcome-stage__glow welcome-stage__glow--lavender" />
@@ -42,11 +41,6 @@ export function BirthdayWelcomePage({
 
       <div className="welcome-hero-hud">
         <div className="welcome-hero-header">
-          <span className="welcome-kicker">
-            <Sparkles size={13} />
-            Happy Birthday, Yuku
-          </span>
-
           <h1 className="welcome-title-3d">{welcomePageCopy.title}</h1>
           <p className="welcome-subtitle-3d">{welcomePageCopy.subtitle}</p>
         </div>

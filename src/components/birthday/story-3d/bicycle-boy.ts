@@ -8,7 +8,8 @@ import {
 } from "./textures";
 
 export type BoyExpression = "happy" | "smiling" | "surprised" | "excited" | "loving";
-export type BoyGestureHint = "idle" | "ask" | "listen" | "yay" | "oops";
+export type BoyGestureHint =
+  "idle" | "ask" | "listen" | "yay" | "oops" | "pointToHead" | "extendHand" | "wave";
 export type BoyPoseMode =
   | "walking"
   | "admiringFlowers"
@@ -20,6 +21,13 @@ export type BoyPoseMode =
   | "standing"
   | "handOnHeart";
 
+export const TANDEM_BIKE_BOY_SEAT_X = -0.01;
+export const TANDEM_BIKE_YUKU_SEAT_X = -0.6;
+export const TANDEM_BIKE_STAND_BESIDE_X = 0.05;
+export const TANDEM_BIKE_STAND_BESIDE_Z = 0.56;
+
+export type BoyOutfitMode = "casual" | "blackSuit";
+
 export interface BicycleBoyRig {
   root: THREE.Group;
   bicycleGroup: THREE.Group;
@@ -27,6 +35,7 @@ export interface BicycleBoyRig {
   chestHeartGroup: THREE.Group;
   chestHeartWorldPos: (target: THREE.Vector3) => THREE.Vector3;
   headWorldPos: (target: THREE.Vector3) => THREE.Vector3;
+  setOutfit: (outfit: BoyOutfitMode) => void;
   updateAnimation: (params: {
     elapsed: number;
     delta: number;
@@ -88,7 +97,7 @@ export function createBicycleBoyRig(maxAnisotropy: number): BicycleBoyRig {
 
   // Dedicated soft contact shadows for boy & bicycle independently
   const shadowTex = track(createContactShadowTexture());
-  const bikeShadowGeo = track(new THREE.PlaneGeometry(2.35, 1.05));
+  const bikeShadowGeo = track(new THREE.PlaneGeometry(3.1, 1.12));
   bikeShadowGeo.rotateX(-Math.PI / 2);
   const shadowMat = track(
     new THREE.MeshBasicMaterial({
@@ -99,7 +108,7 @@ export function createBicycleBoyRig(maxAnisotropy: number): BicycleBoyRig {
     }),
   );
   const bikeShadow = new THREE.Mesh(bikeShadowGeo, shadowMat);
-  bikeShadow.position.y = 0.02;
+  bikeShadow.position.set(-0.08, 0.02, 0);
 
   const boyShadowGeo = track(new THREE.PlaneGeometry(1.12, 0.96));
   boyShadowGeo.rotateX(-Math.PI / 2);
@@ -107,7 +116,7 @@ export function createBicycleBoyRig(maxAnisotropy: number): BicycleBoyRig {
   boyShadow.position.y = 0.02;
 
   // =========================================================================
-  // 1. SEMI-REALISTIC VINTAGE BICYCLE (parked under tree, mounted in Scene 6)
+  // 1. SEMI-REALISTIC VINTAGE TWO-PERSON TANDEM BICYCLE (Two Proper Seats!)
   // =========================================================================
   const bicycleGroup = new THREE.Group();
   bicycleGroup.add(bikeShadow);
@@ -153,6 +162,9 @@ export function createBicycleBoyRig(maxAnisotropy: number): BicycleBoyRig {
   );
 
   const wheelRadius = 0.38;
+  const frontWheelX = 0.84;
+  const rearWheelX = -0.98;
+
   const tireGeo = track(new THREE.TorusGeometry(wheelRadius, 0.042, 14, 36));
   const rimGeo = track(new THREE.TorusGeometry(wheelRadius - 0.036, 0.016, 12, 32));
   const hubGeo = track(new THREE.CylinderGeometry(0.036, 0.036, 0.09, 14));
@@ -178,8 +190,8 @@ export function createBicycleBoyRig(maxAnisotropy: number): BicycleBoyRig {
     return pivot;
   };
 
-  const rearWheelPivot = buildWheel(-0.56);
-  const frontWheelPivot = buildWheel(0.58);
+  const rearWheelPivot = buildWheel(rearWheelX);
+  const frontWheelPivot = buildWheel(frontWheelX);
 
   const addTubeSegment = (
     parent: THREE.Object3D,
@@ -200,58 +212,93 @@ export function createBicycleBoyRig(maxAnisotropy: number): BicycleBoyRig {
     return mesh;
   };
 
-  // Frame diamond geometry + sleek mudguards
+  // Extended Two-Person Tandem Frame Geometry
+  // Rear stays -> Rear passenger seatpost (-0.49 -> -0.60)
   addTubeSegment(
     bicycleGroup,
-    [-0.56, wheelRadius, 0.045],
-    [-0.08, 0.36, 0.03],
+    [rearWheelX, wheelRadius, 0.045],
+    [-0.49, 0.36, 0.032],
     0.02,
     bikePaintMat,
   );
   addTubeSegment(
     bicycleGroup,
-    [-0.56, wheelRadius, -0.045],
-    [-0.08, 0.36, -0.03],
+    [rearWheelX, wheelRadius, -0.045],
+    [-0.49, 0.36, -0.032],
     0.02,
     bikePaintMat,
   );
   addTubeSegment(
     bicycleGroup,
-    [-0.56, wheelRadius, 0.04],
-    [-0.17, 0.78, 0.02],
+    [rearWheelX, wheelRadius, 0.04],
+    [-0.56, 0.76, 0.024],
     0.018,
     bikePaintMat,
   );
   addTubeSegment(
     bicycleGroup,
-    [-0.56, wheelRadius, -0.04],
-    [-0.17, 0.78, -0.02],
+    [rearWheelX, wheelRadius, -0.04],
+    [-0.56, 0.76, -0.024],
     0.018,
     bikePaintMat,
   );
-  addTubeSegment(bicycleGroup, [-0.08, 0.36, 0], [-0.21, 0.9, 0], 0.024, bikePaintMat);
-  addTubeSegment(bicycleGroup, [-0.17, 0.78, 0], [0.4, 0.84, 0], 0.022, bikePaintMat);
-  addTubeSegment(bicycleGroup, [-0.08, 0.36, 0], [0.4, 0.78, 0], 0.024, bikePaintMat);
-  addTubeSegment(bicycleGroup, [0.38, 0.92, 0], [0.44, 0.72, 0], 0.026, bikePaintMat);
+  // Rear seat tube (for Yuku's saddle at -0.60, y=0.89)
+  addTubeSegment(bicycleGroup, [-0.49, 0.36, 0], [-0.6, 0.86, 0], 0.024, bikePaintMat);
+  // Tandem twin connecting tubes (between Boy's front seatpost & Yuku's rear seatpost)
+  addTubeSegment(bicycleGroup, [-0.55, 0.74, 0], [0.04, 0.78, 0], 0.022, bikePaintMat);
+  addTubeSegment(bicycleGroup, [-0.49, 0.36, 0], [0.14, 0.36, 0], 0.026, bikePaintMat);
+  // Diagonal brace for extra tandem rigidity
+  addTubeSegment(bicycleGroup, [-0.49, 0.39, 0], [0.04, 0.76, 0], 0.017, bikePaintMat);
+  // Front seat tube (Boy's saddle at -0.01, y=0.93)
+  addTubeSegment(bicycleGroup, [0.14, 0.36, 0], [-0.01, 0.9, 0], 0.024, bikePaintMat);
+  // Front triangle -> head tube
+  addTubeSegment(bicycleGroup, [0.04, 0.78, 0], [0.62, 0.84, 0], 0.022, bikePaintMat);
+  addTubeSegment(bicycleGroup, [0.14, 0.36, 0], [0.64, 0.78, 0], 0.024, bikePaintMat);
+  addTubeSegment(bicycleGroup, [0.6, 0.92, 0], [0.66, 0.72, 0], 0.026, bikePaintMat);
+
+  // Sleek painted tandem chainguard & chainstay detail
+  addTubeSegment(
+    bicycleGroup,
+    [rearWheelX, wheelRadius, 0.058],
+    [0.14, 0.36, 0.058],
+    0.012,
+    chromeMat,
+  );
 
   // Mudguards & headlamp
   const fenderGeo = track(
     new THREE.TorusGeometry(wheelRadius + 0.048, 0.024, 8, 22, Math.PI * 0.78),
   );
   const rearFender = new THREE.Mesh(fenderGeo, bikePaintMat);
-  rearFender.position.set(-0.56, wheelRadius, 0);
+  rearFender.position.set(rearWheelX, wheelRadius, 0);
   rearFender.rotation.z = Math.PI * 0.14;
   const frontFender = new THREE.Mesh(fenderGeo, bikePaintMat);
-  frontFender.position.set(0.58, wheelRadius, 0);
+  frontFender.position.set(frontWheelX, wheelRadius, 0);
   frontFender.rotation.z = Math.PI * 0.08;
   bicycleGroup.add(rearFender, frontFender);
+
+  // Cute glowing heart tail charm on rear mudguard
+  const tailHeartMat = track(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xff5e93,
+      emissive: 0xff2f70,
+      emissiveIntensity: 0.7,
+      roughness: 0.22,
+      clearcoat: 0.8,
+    }),
+  );
+  const tailHeartGeo = track(createHeartExtrudeGeometry(0.14));
+  tailHeartGeo.rotateY(Math.PI / 2);
+  const tailHeart = new THREE.Mesh(tailHeartGeo, tailHeartMat);
+  tailHeart.position.set(rearWheelX - 0.43, wheelRadius + 0.14, 0);
+  bicycleGroup.add(tailHeart);
 
   const headlamp = new THREE.Mesh(
     track(new THREE.CylinderGeometry(0.042, 0.032, 0.065, 14)),
     chromeMat,
   );
   headlamp.rotation.z = Math.PI / 2;
-  headlamp.position.set(0.45, 0.84, 0);
+  headlamp.position.set(0.69, 0.84, 0);
   const lampLens = new THREE.Mesh(
     track(new THREE.SphereGeometry(0.038, 12, 10)),
     track(
@@ -263,57 +310,88 @@ export function createBicycleBoyRig(maxAnisotropy: number): BicycleBoyRig {
       }),
     ),
   );
-  lampLens.position.set(0.48, 0.84, 0);
+  lampLens.position.set(0.72, 0.84, 0);
   bicycleGroup.add(headlamp, lampLens);
 
-  // Front fork + Handlebars
+  // Front fork + Front Handlebars (Boy's Steering)
   addTubeSegment(
     bicycleGroup,
-    [0.44, 0.74, 0.042],
-    [0.58, wheelRadius, 0.042],
+    [0.66, 0.74, 0.042],
+    [frontWheelX, wheelRadius, 0.042],
     0.018,
     bikePaintMat,
   );
   addTubeSegment(
     bicycleGroup,
-    [0.44, 0.74, -0.042],
-    [0.58, wheelRadius, -0.042],
+    [0.66, 0.74, -0.042],
+    [frontWheelX, wheelRadius, -0.042],
     0.018,
     bikePaintMat,
   );
-  addTubeSegment(bicycleGroup, [0.38, 0.9, 0], [0.34, 1.09, 0], 0.018, chromeMat);
-  addTubeSegment(bicycleGroup, [0.34, 1.09, -0.22], [0.34, 1.09, 0.22], 0.016, chromeMat);
-  addTubeSegment(bicycleGroup, [0.34, 1.09, -0.24], [0.34, 1.09, -0.15], 0.022, leatherMat);
-  addTubeSegment(bicycleGroup, [0.34, 1.09, 0.15], [0.34, 1.09, 0.24], 0.022, leatherMat);
+  addTubeSegment(bicycleGroup, [0.6, 0.9, 0], [0.56, 1.09, 0], 0.018, chromeMat);
+  addTubeSegment(bicycleGroup, [0.56, 1.09, -0.22], [0.56, 1.09, 0.22], 0.016, chromeMat);
+  addTubeSegment(bicycleGroup, [0.56, 1.09, -0.24], [0.56, 1.09, -0.15], 0.022, leatherMat);
+  addTubeSegment(bicycleGroup, [0.56, 1.09, 0.15], [0.56, 1.09, 0.24], 0.022, leatherMat);
 
-  // Brass Bell on Handlebar
+  // Brass Bell on Front Handlebar
   const bellDome = new THREE.Mesh(
     track(new THREE.SphereGeometry(0.024, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55)),
     chromeMat,
   );
-  bellDome.position.set(0.35, 1.115, 0.11);
+  bellDome.position.set(0.57, 1.115, 0.11);
   bicycleGroup.add(bellDome);
 
   // Kickstand tilted down when parked or stopped
   const kickstand = addTubeSegment(
     bicycleGroup,
-    [-0.14, 0.36, -0.05],
-    [-0.24, 0.04, -0.19],
+    [-0.22, 0.36, -0.05],
+    [-0.32, 0.04, -0.2],
     0.012,
     chromeMat,
   );
 
-  // Saddle
+  // Seat 1 (Front Rider Saddle for Boy)
   const saddleGeo = track(new THREE.SphereGeometry(0.11, 16, 12));
   saddleGeo.scale(1.38, 0.4, 0.88);
   const saddle = new THREE.Mesh(saddleGeo, leatherMat);
-  saddle.position.set(-0.23, 0.93, 0);
+  saddle.position.set(TANDEM_BIKE_BOY_SEAT_X, 0.93, 0);
   saddle.castShadow = true;
   bicycleGroup.add(saddle);
 
+  // Seat 2 (Comfortable Cushioned Rear Passenger Saddle + Curved Backrest + Grab Bar for Yuku!)
+  const yukuSaddleGeo = track(new THREE.SphereGeometry(0.115, 16, 12));
+  yukuSaddleGeo.scale(1.48, 0.44, 1.04);
+  const yukuSaddle = new THREE.Mesh(yukuSaddleGeo, leatherMat);
+  yukuSaddle.position.set(TANDEM_BIKE_YUKU_SEAT_X, 0.89, 0);
+  yukuSaddle.castShadow = true;
+  bicycleGroup.add(yukuSaddle);
+
+  // Cozy curved backrest support behind Yuku's saddle
+  addTubeSegment(bicycleGroup, [-0.63, 0.87, 0.085], [-0.74, 1.01, 0.085], 0.012, chromeMat);
+  addTubeSegment(bicycleGroup, [-0.63, 0.87, -0.085], [-0.74, 1.01, -0.085], 0.012, chromeMat);
+  const backrestPad = new THREE.Mesh(
+    track(new THREE.CapsuleGeometry(0.036, 0.14, 6, 10)),
+    leatherMat,
+  );
+  backrestPad.rotation.x = Math.PI / 2;
+  backrestPad.position.set(-0.75, 1.02, 0);
+  backrestPad.castShadow = true;
+  bicycleGroup.add(backrestPad);
+
+  // Rear passenger grab handlebars behind Boy's seatpost for Yuku's hands
+  addTubeSegment(bicycleGroup, [-0.03, 0.85, 0], [-0.25, 1.02, 0], 0.015, chromeMat);
+  addTubeSegment(bicycleGroup, [-0.25, 1.02, -0.19], [-0.25, 1.02, 0.19], 0.014, chromeMat);
+  addTubeSegment(bicycleGroup, [-0.25, 1.02, -0.21], [-0.25, 1.02, -0.12], 0.02, leatherMat);
+  addTubeSegment(bicycleGroup, [-0.25, 1.02, 0.12], [-0.25, 1.02, 0.21], 0.02, leatherMat);
+
+  // Rear passenger footrest bar & rubber pads for Yuku's feet
+  addTubeSegment(bicycleGroup, [-0.49, 0.48, -0.17], [-0.49, 0.48, 0.17], 0.012, chromeMat);
+  addTubeSegment(bicycleGroup, [-0.49, 0.48, -0.18], [-0.49, 0.48, -0.11], 0.02, rubberMat);
+  addTubeSegment(bicycleGroup, [-0.49, 0.48, 0.11], [-0.49, 0.48, 0.18], 0.02, rubberMat);
+
   // Wicker front basket with fresh flowers
   const basketGroup = new THREE.Group();
-  basketGroup.position.set(0.51, 0.89, 0);
+  basketGroup.position.set(0.75, 0.89, 0);
   const basketMesh = new THREE.Mesh(
     track(new THREE.CylinderGeometry(0.145, 0.115, 0.19, 16)),
     wickerMat,
@@ -336,9 +414,9 @@ export function createBicycleBoyRig(maxAnisotropy: number): BicycleBoyRig {
   }
   bicycleGroup.add(basketGroup);
 
-  // Crank & orbiting level pedals
+  // Front Crank & orbiting level pedals (aligned with Boy's front saddle)
   const crankPivot = new THREE.Group();
-  crankPivot.position.set(-0.08, 0.36, 0);
+  crankPivot.position.set(0.14, 0.36, 0);
   const chainring = new THREE.Mesh(
     track(new THREE.CylinderGeometry(0.095, 0.095, 0.02, 18)),
     chromeMat,
@@ -448,6 +526,67 @@ export function createBicycleBoyRig(maxAnisotropy: number): BicycleBoyRig {
       roughness: 0.65,
     }),
   );
+  const shoeDressMat = track(
+    new THREE.MeshPhysicalMaterial({
+      color: 0x0d0e14,
+      roughness: 0.18,
+      metalness: 0.18,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.12,
+    }),
+  );
+  const shoeDressSoleMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0x1e1614,
+      roughness: 0.45,
+    }),
+  );
+  const suitBlackMat = track(
+    new THREE.MeshPhysicalMaterial({
+      color: 0x14151c,
+      roughness: 0.58,
+      metalness: 0.08,
+      clearcoat: 0.08,
+      clearcoatRoughness: 0.65,
+    }),
+  );
+  const suitSatinMat = track(
+    new THREE.MeshPhysicalMaterial({
+      color: 0x1e202b,
+      roughness: 0.24,
+      metalness: 0.18,
+      clearcoat: 0.5,
+      clearcoatRoughness: 0.22,
+    }),
+  );
+  const suitTrouserMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0x121319,
+      roughness: 0.68,
+      metalness: 0.05,
+    }),
+  );
+  const formalShirtMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xfbf9f6,
+      roughness: 0.48,
+      metalness: 0.02,
+    }),
+  );
+  const suitGoldBtnMat = track(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xeac57d,
+      roughness: 0.22,
+      metalness: 0.85,
+      clearcoat: 0.5,
+    }),
+  );
+  const pocketSquareMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xf9cbd8,
+      roughness: 0.5,
+    }),
+  );
 
   // Body Root Offset (allows smooth sit-to-stand height)
   const bodyRoot = new THREE.Group();
@@ -495,6 +634,7 @@ export function createBicycleBoyRig(maxAnisotropy: number): BicycleBoyRig {
   collarRing.position.set(0.008, 0.46, 0);
   torsoPivot.add(collarRing);
 
+  const raglanCaps: THREE.Mesh[] = [];
   const raglanCapGeo = track(new THREE.SphereGeometry(0.084, 16, 14));
   for (const s of [-1, 1]) {
     const cap = new THREE.Mesh(raglanCapGeo, raglanRedMat);
@@ -502,7 +642,86 @@ export function createBicycleBoyRig(maxAnisotropy: number): BicycleBoyRig {
     cap.scale.set(1.04, 0.94, 0.85);
     cap.castShadow = true;
     torsoPivot.add(cap);
+    raglanCaps.push(cap);
   }
+
+  // Tailored Formal Black Suit Blazer Overlay (Crisp white formal shirt + satin lapels + bowtie + gold buttons)
+  const suitJacketGroup = new THREE.Group();
+  suitJacketGroup.visible = false;
+  torsoPivot.add(suitJacketGroup);
+
+  const suitCoatSkirt = new THREE.Mesh(
+    track(new THREE.CylinderGeometry(0.158, 0.175, 0.16, 20)),
+    suitBlackMat,
+  );
+  suitCoatSkirt.position.set(0, 0.02, 0);
+  suitCoatSkirt.scale.set(0.88, 1, 1.15);
+  suitCoatSkirt.castShadow = true;
+  suitJacketGroup.add(suitCoatSkirt);
+
+  const suitShoulderPads = new THREE.Mesh(
+    track(new THREE.CapsuleGeometry(0.072, 0.24, 8, 12)),
+    suitBlackMat,
+  );
+  suitShoulderPads.rotation.x = Math.PI / 2;
+  suitShoulderPads.position.set(-0.004, 0.39, 0);
+  suitShoulderPads.scale.set(1.08, 1.0, 0.88);
+  suitJacketGroup.add(suitShoulderPads);
+
+  // Crisp White Formal Shirt Front V & Collar
+  const shirtVGeo = track(new THREE.BoxGeometry(0.04, 0.24, 0.11));
+  const shirtBib = new THREE.Mesh(shirtVGeo, formalShirtMat);
+  shirtBib.position.set(0.118, 0.33, 0);
+  shirtBib.rotation.z = 0.08;
+  suitJacketGroup.add(shirtBib);
+
+  const formalCollarWingGeo = track(new THREE.BoxGeometry(0.032, 0.044, 0.056));
+  for (const s of [-1, 1]) {
+    const cWing = new THREE.Mesh(formalCollarWingGeo, formalShirtMat);
+    cWing.position.set(0.084, 0.455, s * 0.045);
+    cWing.rotation.set(s * 0.25, s * -0.4, -0.18);
+    suitJacketGroup.add(cWing);
+  }
+
+  // Satin Notched Blazer Lapels
+  const lapelGeo = track(new THREE.BoxGeometry(0.028, 0.23, 0.046));
+  for (const s of [-1, 1]) {
+    const lapel = new THREE.Mesh(lapelGeo, suitSatinMat);
+    lapel.position.set(0.126, 0.325, s * 0.068);
+    lapel.rotation.set(s * -0.26, s * -0.22, -0.05);
+    suitJacketGroup.add(lapel);
+  }
+
+  // Black Silk Bowtie at Collar
+  const bowtieGroup = new THREE.Group();
+  bowtieGroup.position.set(0.132, 0.445, 0);
+  const bowCenter = new THREE.Mesh(track(new THREE.SphereGeometry(0.015, 10, 8)), suitSatinMat);
+  bowtieGroup.add(bowCenter);
+  const bowLoopGeo = track(new THREE.ConeGeometry(0.024, 0.042, 8));
+  for (const s of [-1, 1]) {
+    const bowLoop = new THREE.Mesh(bowLoopGeo, suitSatinMat);
+    bowLoop.position.set(0, 0, s * 0.024);
+    bowLoop.rotation.x = s * (Math.PI / 2);
+    bowLoop.scale.set(0.55, 1, 0.85);
+    bowtieGroup.add(bowLoop);
+  }
+  suitJacketGroup.add(bowtieGroup);
+
+  // Blazer Buttons & Folded Champagne Pocket Square
+  const btnGeo = track(new THREE.CylinderGeometry(0.013, 0.013, 0.012, 10));
+  btnGeo.rotateZ(Math.PI / 2);
+  for (let b = 0; b < 2; b++) {
+    const btn = new THREE.Mesh(btnGeo, suitGoldBtnMat);
+    btn.position.set(0.136, 0.165 - b * 0.075, 0);
+    suitJacketGroup.add(btn);
+  }
+  const pocketSquare = new THREE.Mesh(
+    track(new THREE.BoxGeometry(0.018, 0.032, 0.045)),
+    pocketSquareMat,
+  );
+  pocketSquare.position.set(0.116, 0.325, -0.105);
+  pocketSquare.rotation.set(0.15, 0.35, -0.1);
+  suitJacketGroup.add(pocketSquare);
 
   // Head Group (semi-realistic facial sculpture, natural proportion ~0.185 cranial radius)
   const headPivot = new THREE.Group();
@@ -781,6 +1000,10 @@ export function createBicycleBoyRig(maxAnisotropy: number): BicycleBoyRig {
   palmGeo.scale(0.9, 1.15, 0.72);
   const thumbGeo = track(new THREE.CapsuleGeometry(0.0095, 0.024, 4, 6));
 
+  const suitForearmGeo = track(new THREE.CapsuleGeometry(0.036, 0.125, 8, 12));
+  suitForearmGeo.translate(0, -0.115, 0);
+  const shirtCuffGeo = track(new THREE.CylinderGeometry(0.033, 0.033, 0.026, 12));
+
   const buildArm = (side: -1 | 1) => {
     const shoulder = new THREE.Group();
     shoulder.position.set(0, 0.365, side * 0.175);
@@ -794,6 +1017,12 @@ export function createBicycleBoyRig(maxAnisotropy: number): BicycleBoyRig {
     sleeveCuff.castShadow = true;
     const bareForearm = new THREE.Mesh(bareForearmGeo, skinMat);
     bareForearm.castShadow = true;
+    const suitForearm = new THREE.Mesh(suitForearmGeo, suitBlackMat);
+    suitForearm.castShadow = true;
+    suitForearm.visible = false;
+    const whiteShirtCuff = new THREE.Mesh(shirtCuffGeo, formalShirtMat);
+    whiteShirtCuff.position.set(0, -0.175, 0);
+    whiteShirtCuff.visible = false;
 
     const hand = new THREE.Group();
     hand.position.set(0, -0.205, 0);
@@ -804,16 +1033,16 @@ export function createBicycleBoyRig(maxAnisotropy: number): BicycleBoyRig {
     thumb.rotation.z = -0.5;
     hand.add(palm, thumb);
 
-    elbow.add(sleeveCuff, bareForearm, hand);
+    elbow.add(sleeveCuff, bareForearm, suitForearm, whiteShirtCuff, hand);
     shoulder.add(elbow);
     torsoPivot.add(shoulder);
-    return { shoulder, elbow, hand };
+    return { shoulder, elbow, hand, upper, sleeveCuff, bareForearm, suitForearm, whiteShirtCuff };
   };
 
   const leftArm = buildArm(-1);
   const rightArm = buildArm(1);
 
-  // Articulated Legs (Light-wash blue denim jeans + cuffed hems + white sneakers)
+  // Articulated Legs (Light-wash blue denim jeans + cuffed hems + white sneakers, swapping cleanly to black formal suit trousers & dress shoes)
   const thighGeo = track(new THREE.CapsuleGeometry(0.052, 0.23, 8, 12));
   thighGeo.translate(0, -0.125, 0);
   const shinGeo = track(new THREE.CapsuleGeometry(0.043, 0.23, 8, 12));
@@ -847,11 +1076,42 @@ export function createBicycleBoyRig(maxAnisotropy: number): BicycleBoyRig {
     knee.add(shin, shoe);
     hip.add(knee);
     hipsGroup.add(hip);
-    return { hip, knee, shoe };
+    return { hip, knee, shoe, thigh, shin, shoeUpper, shoeSole };
   };
 
   const leftLeg = buildLeg(-1);
   const rightLeg = buildLeg(1);
+
+  let currentOutfit: BoyOutfitMode = "casual";
+  const setOutfit: BicycleBoyRig["setOutfit"] = (outfit) => {
+    if (currentOutfit === outfit) return;
+    currentOutfit = outfit;
+    const isSuit = outfit === "blackSuit";
+
+    chestMesh.material = isSuit ? suitBlackMat : teeWhiteMat;
+    teeHem.visible = !isSuit;
+    collarRing.visible = !isSuit;
+    for (const cap of raglanCaps) {
+      cap.material = isSuit ? suitBlackMat : raglanRedMat;
+    }
+    suitJacketGroup.visible = isSuit;
+
+    for (const arm of [leftArm, rightArm]) {
+      arm.upper.material = isSuit ? suitBlackMat : raglanRedMat;
+      arm.sleeveCuff.material = isSuit ? suitBlackMat : raglanRedMat;
+      arm.bareForearm.visible = !isSuit;
+      arm.suitForearm.visible = isSuit;
+      arm.whiteShirtCuff.visible = isSuit;
+    }
+
+    pelvisMesh.material = isSuit ? suitTrouserMat : pantsMat;
+    for (const leg of [leftLeg, rightLeg]) {
+      leg.thigh.material = isSuit ? suitTrouserMat : pantsMat;
+      leg.shin.material = isSuit ? suitTrouserMat : pantsMat;
+      leg.shoeUpper.material = isSuit ? shoeDressMat : sneakerMat;
+      leg.shoeSole.material = isSuit ? shoeDressSoleMat : sneakerSoleMat;
+    }
+  };
 
   // =========================================================================
   // 3. GLOWING 3D CHEST HEART (Scene 3 NO branch & YES chest transition)
@@ -1103,6 +1363,8 @@ export function createBicycleBoyRig(maxAnisotropy: number): BicycleBoyRig {
       targetHeadRoll = -0.075 + Math.sin(elapsed * 1.3) * 0.02;
     } else if (gestureHint === "oops") {
       targetHeadRoll = -0.06 * Math.sin(elapsed * 2.4);
+    } else if (gestureHint === "pointToHead") {
+      targetHeadRoll = -0.08 + Math.sin(elapsed * 2.0) * 0.02;
     } else if (isActivelySpeaking) {
       targetHeadRoll = Math.sin(elapsed * 2.2) * 0.04;
     }
@@ -1210,10 +1472,10 @@ export function createBicycleBoyRig(maxAnisotropy: number): BicycleBoyRig {
       lElZ = 0.24;
     } else if (mode === "standing") {
       if (gestureHint === "ask") {
-        // Warm conversational asking gesture while speaking
-        const talkWave = isActivelySpeaking
-          ? Math.sin(elapsed * 5.2) * (0.12 + mouthOpen * 0.14)
-          : 0.05;
+        // Warm conversational asking gesture (stays gently animated even while silent)
+        const talkWave =
+          Math.sin(elapsed * (isActivelySpeaking ? 5.2 : 3.2)) *
+          (isActivelySpeaking ? 0.12 + mouthOpen * 0.14 : 0.08);
         rShZ = 0.84 + talkWave;
         rShX = 0.22;
         rElZ = 0.92 + Math.sin(elapsed * 3.8) * 0.08;
@@ -1234,6 +1496,29 @@ export function createBicycleBoyRig(maxAnisotropy: number): BicycleBoyRig {
         rShZ = 0.56 + Math.sin(elapsed * 3.2) * 0.06;
         rShX = 0.3;
         rElZ = 0.95;
+      } else if (gestureHint === "pointToHead") {
+        // Right hand raises playfully to temple/head while smiling toward camera
+        rShZ = 1.98 + Math.sin(elapsed * 3.0) * 0.06;
+        rShX = 0.24;
+        rElZ = 1.62 + Math.sin(elapsed * 3.0) * 0.05;
+        lShZ = 0.24 + Math.sin(elapsed * 2.2) * 0.04;
+        lShX = -0.14;
+        lElZ = 0.44;
+      } else if (gestureHint === "extendHand") {
+        // Extends right hand gently forward toward Yuku with warm smile & relaxed left arm
+        rShZ = 1.05 + Math.sin(elapsed * 2.4) * 0.04;
+        rShX = 0.08;
+        rElZ = 0.24;
+        lShZ = -0.06 + Math.sin(elapsed * 2.0) * 0.03;
+        lShX = -0.14;
+        lElZ = 0.34;
+      } else if (gestureHint === "wave") {
+        rShZ = 1.72 + Math.sin(elapsed * 4.6) * 0.16;
+        rShX = 0.24;
+        rElZ = 0.78 + Math.sin(elapsed * 4.6) * 0.1;
+        lShZ = -0.08 + Math.sin(elapsed * 2.0) * 0.04;
+        lShX = -0.12;
+        lElZ = 0.24;
       } else if (gestureHint === "listen") {
         lShZ = -0.04;
         lShX = -0.14;
@@ -1313,6 +1598,7 @@ export function createBicycleBoyRig(maxAnisotropy: number): BicycleBoyRig {
     chestHeartGroup,
     chestHeartWorldPos,
     headWorldPos,
+    setOutfit,
     updateAnimation,
     dispose,
   };

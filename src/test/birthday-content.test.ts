@@ -10,14 +10,17 @@ import {
   heroMemory,
   isCutuBirthdayAnswer,
   isYukuHeartAnswer,
+  meetingSceneCopy,
   mindSurpriseCopy,
   photo1,
   roseGardenCompliments,
+  societyJourneyCopy,
   storyTimeline,
   tenThingsToAdore,
   thingsToAdore,
   userPortrait,
   welcomePageCopy,
+  yukuDressOptions,
 } from "@/lib/birthday-content";
 
 describe("birthday keepsake content", () => {
@@ -31,14 +34,53 @@ describe("birthday keepsake content", () => {
     expect(userPortrait.src).toBe(
       "/assets/aistudio/WhatsApp_Image_2026-12-04_at_6.59.41_PM_3838bc3c.jpeg",
     );
-    expect(welcomePageCopy.title).toBe("A Little Surprise For You, Yuku ❤️");
+    expect(welcomePageCopy.title).toBe("A Little Surprise For You ❤️");
     expect(welcomePageCopy.subtitle).toBe("Are you ready for something special?");
     expect(welcomePageCopy.ctaLabel).toBe("LET'S BEGIN ❤️");
-    expect(mindSurpriseCopy.lead).toBe("Okay Yuku... listen! 🤭");
-    expect(mindSurpriseCopy.question).toBe("Do you know what's inside my mind today? ❤️");
-    expect(mindSurpriseCopy.yesOtherLine2).toBe("Chalo, hu tane kahu! ❤️");
+    expect(mindSurpriseCopy.question).toBe("Do you know what's in my mind today? ❤️");
+    expect(mindSurpriseCopy.yesPrompt).toBe(
+      "Oh really? 🤭 Then tell me... what do you think is in my mind?",
+    );
+    expect(mindSurpriseCopy.yesCorrectTitle).toBe("WOOOOW! You guessed it! ❤️");
+    expect(mindSurpriseCopy.yesCorrectLine1).toBe("Yes! You are absolutely right!");
+    expect(mindSurpriseCopy.yesOtherLine1).toBe("Haha! You're wrong! 😂");
+    expect(mindSurpriseCopy.yesOtherLine2).toBe(
+      "But no worries... let me show you what's in my mind!",
+    );
+    expect(mindSurpriseCopy.noLine1).toBe("Haha! No worries! 🤭");
+    expect(mindSurpriseCopy.noLine2).toBe("Let me show you what's in my mind today! ❤️");
     expect(birthdayRevealCopy.heading).toBe("TODAY IS MY CUTU'S BIRTHDAY! ❤️");
     expect(birthdayRevealCopy.lines).toHaveLength(3);
+    expect(birthdayRevealCopy.finalLine).toBe("Chalo, ab tumse milne chalte hain! ❤️");
+    expect(meetingSceneCopy.foundLine).toBe("Finally... I found you! ❤️");
+    expect(meetingSceneCopy.celebrateLine).toBe(
+      "Chalo, mere saath... aaj tumhara birthday celebrate karte hain! 🎂",
+    );
+    expect(meetingSceneCopy.comeWithMeQuestion).toBe("Will you come with me? ❤️");
+    expect(meetingSceneCopy.togetherRideLine).toBe(
+      "Yay! Let's go celebrate your birthday together! ❤️",
+    );
+    expect(societyJourneyCopy.enteringSocietyLine).toContain("neighborhood");
+    expect(societyJourneyCopy.fountainLine).toContain("movie");
+    expect(societyJourneyCopy.arrivingHomeLine).toContain("dream home");
+    expect(societyJourneyCopy.arrivedDoorLine).toContain("birthday celebration");
+    expect(societyJourneyCopy.wardrobeTitle).toBe("Yuku's Birthday Wardrobe");
+    expect(societyJourneyCopy.wardrobeSubtitle.length).toBeGreaterThan(10);
+  });
+
+  it("defines three distinct birthday dress options (yellow, red, blue) for Yuku", () => {
+    expect(yukuDressOptions).toHaveLength(3);
+    const ids = yukuDressOptions.map((option) => option.id);
+    expect(ids).toEqual(["yellow", "red", "blue"]);
+    const names = new Set(yukuDressOptions.map((option) => option.name));
+    expect(names.size).toBe(3);
+    const silhouettes = new Set(yukuDressOptions.map((option) => option.silhouetteNote));
+    expect(silhouettes.size).toBe(3);
+    for (const option of yukuDressOptions) {
+      expect(option.colorLabel.length).toBeGreaterThan(2);
+      expect(option.silhouetteNote.length).toBeGreaterThan(10);
+      expect(option.accentHex).toMatch(/^#[0-9a-fA-F]{6}$/);
+    }
   });
 
   it("validates Yuku/Yukti answers flexibly regardless of case, spaces, or punctuation", () => {

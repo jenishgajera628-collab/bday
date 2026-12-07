@@ -67,21 +67,19 @@ export const userPortrait = {
 } as const;
 
 export const welcomePageCopy = {
-  title: "A Little Surprise For You, Yuku ❤️",
+  title: "A Little Surprise For You ❤️",
   subtitle: "Are you ready for something special?",
   ctaLabel: "LET'S BEGIN ❤️",
 } as const;
 
 export const mindSurpriseCopy = {
-  lead: "Okay Yuku... listen! 🤭",
-  question: "Do you know what's inside my mind today? ❤️",
-  yesPrompt: "Oh really? Then tell me... what do you think is in my mind?",
+  question: "Do you know what's in my mind today? ❤️",
+  yesPrompt: "Oh really? 🤭 Then tell me... what do you think is in my mind?",
   yesCorrectTitle: "WOOOOW! You guessed it! ❤️",
   yesCorrectLine1: "Yes! You are absolutely right!",
-  yesCorrectLine2: "How can I think about anything else when today is my Cutu's birthday?",
-  yesOtherLine1: "Haha! Not quite! Let me tell you something...",
-  yesOtherLine2: "Chalo, hu tane kahu! ❤️",
-  noLine1: "Haha! No worries, Yuku!",
+  yesOtherLine1: "Haha! You're wrong! 😂",
+  yesOtherLine2: "But no worries... let me show you what's in my mind!",
+  noLine1: "Haha! No worries! 🤭",
   noLine2: "Let me show you what's in my mind today! ❤️",
 } as const;
 
@@ -92,7 +90,58 @@ export const birthdayRevealCopy = {
     "Because someone as beautiful as you came into this world.",
     "And today, I just want to make you feel extra special, Yuku. ❤️",
   ],
+  finalLine: "Chalo, ab tumse milne chalte hain! ❤️",
 } as const;
+
+export const meetingSceneCopy = {
+  foundLine: "Finally... I found you! ❤️",
+  celebrateLine: "Chalo, mere saath... aaj tumhara birthday celebrate karte hain! 🎂",
+  comeWithMeQuestion: "Will you come with me? ❤️",
+  togetherRideLine: "Yay! Let's go celebrate your birthday together! ❤️",
+} as const;
+
+export type YukuDressOptionId = "yellow" | "red" | "blue";
+
+export type YukuDressOption = {
+  id: YukuDressOptionId;
+  colorLabel: string;
+  name: string;
+  silhouetteNote: string;
+  accentHex: string;
+};
+
+export const societyJourneyCopy = {
+  enteringSocietyLine: "Look, Yuku... welcome to this dreamy neighborhood! ✨",
+  fountainLine: "So peaceful... every corner feels straight out of a movie. 🌸",
+  arrivingHomeLine: "And right ahead... our very own dream home! 🏡❤️",
+  arrivedDoorLine: "Home sweet home! Let's get you ready for your birthday celebration! ✨",
+  wardrobeTitle: "Yuku's Birthday Wardrobe",
+  wardrobeSubtitle: "Choose your favourite birthday dress for tonight ✨",
+} as const;
+
+export const yukuDressOptions: YukuDressOption[] = [
+  {
+    id: "yellow",
+    colorLabel: "Golden Sunshine",
+    name: "Sunshine Tiered Party Gown",
+    silhouetteNote: "Off-shoulder flutter ruffles · 3-tier pleated A-line · Daisy sash",
+    accentHex: "#ffd24c",
+  },
+  {
+    id: "red",
+    colorLabel: "Royal Crimson",
+    name: "Royal Crimson Velvet Gown",
+    silhouetteNote: "Gold-laced corset · Royal shoulder capelet · Split ballgown",
+    accentHex: "#d62849",
+  },
+  {
+    id: "blue",
+    colorLabel: "Starlight Sapphire",
+    name: "Midnight Sapphire Designer Gown",
+    silhouetteNote: "One-shoulder pearl drape · Fitted satin · Waterfall side trail",
+    accentHex: "#4ea8de",
+  },
+];
 
 export function isYukuHeartAnswer(rawInput: string): boolean {
   const normalized = rawInput
